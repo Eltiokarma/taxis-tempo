@@ -11,6 +11,7 @@
 //   --tipo      taxi (de fábrica) o mototaxi
 //   --telefono  U-01: esa unidad la manejas tú desde conductor.html
 //   --clave     la clave de las cuentas; sin esto se inventa una y se muestra
+//               (con la variable DEMO_CLAVE se usa ésa y no se muestra)
 //   --unidades  cuántas (12)
 //   --servidor  http://localhost:3001
 //
@@ -50,7 +51,8 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(destino.hostname)) {
   salir(`${destino.hostname} no es este equipo. Esta herramienta crea cuentas de mentira y sólo corre contra localhost.`);
 }
 const CUANTAS = Math.max(1, Math.min(40, Number(opcion('unidades', 12)) || 12));
-const CLAVE = opcion('clave', `demo-${randomInt(1000, 10000)}-${randomInt(1000, 10000)}`);
+const DE_ENTORNO = process.env.DEMO_CLAVE || '';
+const CLAVE = opcion('clave', DE_ENTORNO || `demo-${randomInt(1000, 10000)}-${randomInt(1000, 10000)}`);
 if (CLAVE.length < 8) salir('La clave lleva 8 letras o más.');
 const codigo = (n) => `${demo.letra}-${String(n).padStart(2, '0')}`;
 const pedida = opcion('telefono', '');
@@ -73,7 +75,7 @@ const entrar = async (user) => {
 };
 function consola(...a) {
   try { return execFileSync(process.execPath, [path.join(__dirname, '..', 'server', 'empresa.js'), ...a], { stdio: ['ignore', 'pipe', 'pipe'] }).toString(); }
-  catch (e) { throw new Error(String(e.stderr || e.message).trim()); }
+  catch (e) { throw new Error(String(e.stderr || '').trim() || `empresa.js ${a[0]} falló`); }   // `e.message` trae la clave
 }
 const diario = (t) => console.log(`  ${new Date().toLocaleTimeString('es-PE', { hour12: false })}  ${t}`);
 
@@ -149,8 +151,9 @@ class Unidad {
   irPor(c) { this.carrera = c; this.fase = 'va'; this.meta = aMetros(c); }
   async tic(seg) {
     const quieta = this.i === CUANTAS - 2 && CUANTAS > 4;
+    const kmh = Math.round(demo.kmh * (.65 + Math.random() * .7));   // nadie maneja a velocidad fija
     if (this.espera > Date.now()) { /* sube el cliente */ }
-    else if (!quieta && avanzar(this.p, this.meta, demo.kmh / 3.6 * seg)) {
+    else if (!quieta && avanzar(this.p, this.meta, kmh / 3.6 * seg)) {
       if (!this.carrera) this.meta = esquina();
       else if (this.fase === 'va') { this.fase = 'lleva'; this.espera = Date.now() + 6000; this.meta = esquina(); }
       else {
@@ -163,7 +166,7 @@ class Unidad {
     if (this.muda && this.mandada) return;
     this.mandada = true;
     const r = await this.api('POST', '/gps', {
-      posiciones: [{ ...aGrados(this.p), speed: this.espera > Date.now() || quieta ? 0 : demo.kmh, timestamp: Date.now() }],
+      posiciones: [{ ...aGrados(this.p), speed: this.espera > Date.now() || quieta ? 0 : kmh, timestamp: Date.now() }],
       presencia: quieta ? 'ausente' : 'ruta',
     });
     if (!r.ok) throw new Error('GPS ' + r.status);
@@ -203,13 +206,14 @@ let terminando = false;
   const solas = flota.filter(u => u.id !== TELEFONO);
   for (const u of solas) await u.empezar();
 
+  const muestra = CLAVE === DE_ENTORNO ? '(la de DEMO_CLAVE)' : CLAVE;
   console.log(`
   ${demo.nombre}: ${CUANTAS} ${m.unidades}
 
   La central      ${API}/carreras.html
-                  usuario ${CENTRAL}   clave ${CLAVE}
+                  usuario ${CENTRAL}   clave ${muestra}
 ${TELEFONO ? `  El conductor    ${API}/conductor.html
-                  usuario ${TELEFONO}   clave ${CLAVE}
+                  usuario ${TELEFONO}   clave ${muestra}
 ` : `  Para manejar una a mano, repite con  --telefono ${codigo(1)}\n`}
   Ctrl+C para parar.
 `);

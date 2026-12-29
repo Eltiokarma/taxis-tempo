@@ -1,6 +1,6 @@
 # Pruebas — COOP-R14
 
-Ciento dieciséis suites, todas en una pasada con `node regresion.js`. La mayoría corre contra el servidor de verdad: levantan un proceso,
+Ciento diecisiete suites, todas en una pasada con `node regresion.js`. La mayoría corre contra el servidor de verdad: levantan un proceso,
 abren WebSockets, mandan posiciones GPS y leen la base. **No hay mocks.** Es a
 propósito: casi todo lo que se rompió en este proyecto se rompió en la juntura
 entre el servidor, la base y el tiempo real, y un mock de cualquiera de los
@@ -47,7 +47,7 @@ DBFILE=$DB DB_FILE=$DB node turnos.js
 # las que se arman solas (cont.): vendor retencion renovacion cascada mapa-shot compresion sos perfil grabador cobradores metidos puertas
 # las que no necesitan servidor: trazador ausencia hud chat margenes gestos imagen tema contraste mapa teclado nativas envio pedido parada csv reloj paneles
 # las que no necesitan servidor (cont.): red
-# las que se arman solas (cont.): carreras carreras-ui carreras-turno
+# las que se arman solas (cont.): carreras carreras-ui carreras-turno demo-web
 # las que se arman solas (cont.): cadena huecos
 # y trafico levanta el suyo, como gpshttp
 node gerencia.js
@@ -98,6 +98,7 @@ Tres detalles que cuestan una tarde si no están escritos:
 | `central-ui` | La misma central en un navegador, con veinte rutas simuladas, de 320 a 1440 px: mandar el parte, equivocarse, quedarse sin red, contestar, decidir, avisar y ver en el mapa dónde se corta la señal. Mide que nada se salga de costado, se encime o baje de 12 px, y deja las capturas en `shots/central/` |
 | `carreras` | El modo despacho por dentro (`server/carreras.js`), dos veces: con taxi y con mototaxi. Que una empresa de ruta no reciba ni un campo de más y vea 404; el ciclo entero, de crear a terminar; dejar, vencer y contestar tarde; dos operadoras a la vez y entra una; que ninguna empresa toque lo de otra; que la voz sólo le llegue a la unidad que recibe la oferta y se borre después; y que una carrera tomada siga ahí tras matar el servidor. También que no haya un `if` con el nombre del tipo suelto en el código |
 | `carreras-turno` | Un turno lleno: 25 unidades y dos operadoras a la vez, treinta carreras y cada una con un solo conductor. Que pase sola a la siguiente, que se frene, que se detenga a las cinco, que una tomada se le dé a otro, que cada conductor reciba sólo su unidad, y el resumen del día con su hoja |
+| `demo-web` | La demo en internet con las variables de Railway y sin volumen: que se arme sola, que sirva entrando por la página de enlaces, que se rearme con la base borrada, que la clave no salga en la página ni en los registros, y que sin `DEMO_DESPACHO` no cambie nada |
 | `carreras-ui` | Las dos pantallas a la vez en Chromium, con un micrófono de mentira: taxi y mototaxi, cada una con la central a 1366 y el conductor a 360 y al revés. La voz **suena** con el CSP puesto, deslizar menos de medio ancho no contesta nada, «es tuya» no aparece hasta que el servidor confirma, sin red el título no dice LIBRE, la carrera que se perdió sin señal aparece al volver, y los cuatro estados del mapa se distinguen sin color. Capturas en `shots/carreras/` |
 | `landing-ui` | La página comercial en un navegador, de 320 a 1920 px: la misma en `/landing` y en la raíz de `www`, y la app en la de `app`; nada se sale de la pantalla, cargan las imágenes y la letra, los letreros del mapa y las fichas de los minutos no se pisan, ningún texto baja de 14 px ni de 4,5:1, los botones miden 44 px o más, «Pida una demostración» se ve sin desplazarse y el celular baja menos de 110 kB en imágenes. El botón de WhatsApp no existe sin `WHATSAPP_VENTAS`, y con ella abre el chat con ese número. De `server/landing/` no sale nada que no sea una imagen |
 | `parada` | La parada sostenida (`server/parada.js`), pura: que 50 s subiendo pasajeros en una esquina de Juliaca NO sea tráfico, que 3 min clavado SÍ, que el embotellamiento que arrastra a 1,8 km/h cuente igual y que a 3,6 km/h sostenidos no, que se salga con 100 m en el último minuto y un semáforo adentro del embotellamiento no apague y prenda el aviso, que el terminal y fuera de ruta no cuenten, que el cambio de vuelta no sea marcha atrás, y que `andando` diga cuándo apagar la palabra del chofer. Y del 10/9: **que las posiciones no tengan que caer justo en el borde de la ventana** — con pasos de 10,037 s (lo que manda un GPS de verdad) la parada se detecta igual a los 3 min; antes no se detectaba nunca, y las suites con pasos de 10 s exactos no lo veían. Y que **un hueco de datos no sea una parada**: dos muestras a diez minutos no declaran nada, y la parada en curso termina si se cortan los datos |

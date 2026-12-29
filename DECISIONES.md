@@ -10,6 +10,7 @@ Todas se pueden deshacer. Las que conviene confirmar van primero.
 | El conductor no ve a sus compañeros | No lo necesita y es información de otros | `estadoPara` en `server/carreras.js` |
 | Al reasignar, la carrera queda quieta en la lista | La operadora habla con el cliente antes de mandarla de nuevo | `reasignar` en `server/carreras.js` |
 | El resumen cuenta cuántas dejó o no contestó cada unidad | El dueño lo va a pedir; ver la pregunta 2 de `USUARIOS.md` | `resumenDelDia` en `server/carreras.js` |
+| En la demo de internet el conductor aparece en Juliaca y no usa el GPS real | Se mira desde cualquier ciudad, y a lo lejos no hay carrera cercana | `DEMO_DESPACHO` en `project/conductor.html` |
 | La unidad ocupada en la demo no cambia nunca, y una está siempre ausente y otra sin señal | Para que se vean los cuatro estados | `herramientas/flota-despacho.js` |
 
 ## Pendiente para el dueño del proyecto

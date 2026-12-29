@@ -11,6 +11,11 @@ if (!process.env.TZ && String(process.env.MODO || '').trim().toLowerCase() !== '
   process.env.TZ = 'America/Lima';
 }
 
+// La demo del modo despacho en internet (server/demo-web.js). Sin la variable
+// no se carga nada.
+const demoWeb = process.env.DEMO_DESPACHO === '1' ? require('./demo-web') : null;
+const DEMO_WEB = !!demoWeb && demoWeb.preparar();
+
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const http = require('http');
@@ -9716,7 +9721,8 @@ app.get('/config.js', (req, res) => {
     `window.TILES_ZONAS = ${JSON.stringify(zonasDisponibles())};\n` +
     "// Si el servidor está en demo, la web del chofer puede simular el GPS\n" +
     "// cuando no tiene fix; en producción, no (REVISION-2026-09-10.md, C4).\n" +
-    `window.MODO_DEMO = ${ES_DEMO};\n`
+    `window.MODO_DEMO = ${ES_DEMO};\n` +
+    (DEMO_WEB ? 'window.DEMO_DESPACHO = true;\n' : '')
   );
 });
 
@@ -9816,6 +9822,8 @@ if (DOMINIOS_LANDING.length) {
     next();   // por cualquier otro dominio, la raíz sigue siendo la app
   });
 }
+
+if (DEMO_WEB) demoWeb.montar(app);   // antes de los estáticos: toma la raíz
 
 if (PROJECT_DIR) {
   app.use(express.static(PROJECT_DIR));
@@ -12483,4 +12491,5 @@ server.listen(PORT, () => {
   // El mapa propio se baja del release DESPUÉS de estar escuchando: servir
   // ya, completarse en el fondo. Si falla, el proveedor cubre todo.
   bajarMapaPropio().catch(e => console.warn('Mapa propio:', e.message));
+  if (DEMO_WEB) demoWeb.prender(PORT);
 });

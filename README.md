@@ -229,6 +229,7 @@ calle. Suite `renovacion`.
 | `CREATOR_PATH` | Mueve el panel del creador a una ruta propia (por defecto `/creador`) |
 | `CREATOR_TOTP_SECRET` | Segundo factor del panel del creador (base32) |
 | `OPEN_REGISTRATION` | `1` deja que cualquiera se registre. **Solo para demos**, y ahora el servidor lo hace cumplir: sin `MODO=demo` **se niega a arrancar** y explica por qué |
+| `DEMO_DESPACHO` | `1`, sólo con `MODO=demo`: prende las flotas inventadas de taxi y mototaxi, y la raíz pasa a ser una página de enlaces. Va con `DEMO_CLAVE`. Ver `DEMO.md` |
 | `MODO` | `demo` declara que la instancia es descartable. Es lo único que habilita `OPEN_REGISTRATION`. Cualquier otro valor —o ninguno— es producción |
 | `CLAVES_QUEMADAS` | Huellas —separadas por coma— de contraseñas que **ya no pueden volver a usarse**. Se generan con `node herramientas/quemar-clave.js`. Van acá y no en el repositorio: la huella de una clave filtrada vive al lado de la clave nueva que la reemplazó |
 | `TRUST_PROXY` | Cuántos proxies hay adelante (**1** por defecto, que es Railway). El bloqueo por intentos fallidos cuenta la IP desde la derecha de `X-Forwarded-For`: si el servidor se expone **sin** proxy hay que poner `0`, o la cabecera la escribe el cliente y el bloqueo no bloquea |

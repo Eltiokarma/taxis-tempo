@@ -36,8 +36,11 @@
     } finally { clearTimeout(reloj); }
   }
 
+  // Un enlace puede traer con quién entrar (`?usuario=U-01`): llena la puerta, y
+  // la sesión guardada de otra cuenta no se le adelanta.
+  const PEDIDO = (new URLSearchParams(location.search).get('usuario') || '').trim().toUpperCase().slice(0, 40);
   const sesion = (clave) => ({
-    leer() { try { return JSON.parse(localStorage.getItem(clave) || 'null'); } catch { return null; } },
+    leer() { try { const d = JSON.parse(localStorage.getItem(clave) || 'null'); return PEDIDO && d && d.unitId !== PEDIDO ? null : d; } catch { return null; } },
     guardar(d) { try { localStorage.setItem(clave, JSON.stringify(d)); } catch {} },
     borrar() { try { localStorage.removeItem(clave); } catch {} },
   });
@@ -53,6 +56,7 @@
       <button class="primario">Entrar</button></form>`;
     const f = caja.querySelector('form'), error = caja.querySelector('.error'), boton = caja.querySelector('button');
     caja.querySelector('h1').textContent = titulo;
+    if (PEDIDO) f.usuario.value = PEDIDO;
     const decir = (t) => { error.textContent = t || ''; error.hidden = !t; };
     decir(aviso);
     f.addEventListener('submit', async (ev) => {

@@ -1,5 +1,40 @@
 # Demo del modo despacho (taxi y mototaxi)
 
+Se puede ver de dos maneras: en una dirección de internet, sin instalar nada, o
+en tu computadora.
+
+## En internet, con Railway
+
+Un solo servicio que se arma solo: el servidor y, a su lado, las dos flotas
+inventadas. Al abrir la dirección sale una página con los enlaces.
+
+- **Repositorio y rama:** este, rama `claude/modo-despacho-1`.
+- **Root Directory:** la raíz, vacío. El arranque ya está en `railway.json`.
+- **Volumen:** no hace falta. En cada despliegue la demo empieza de cero.
+- **Un servicio aparte.** Nunca el de una empresa de verdad.
+
+| Variable | Valor |
+|---|---|
+| `MODO` | `demo` |
+| `DEMO_DESPACHO` | `1` |
+| `DEMO_CLAVE` | La clave de todas las cuentas de la demo, de 8 letras o más. Invéntala ahí; no la escribas en el repositorio |
+| `GEOAPIFY_API_KEY` | La clave del mapa. Sin ella todo funciona, pero sin calles |
+
+Nada más: `PORT` la pone Railway, y la hora de Perú ya viene puesta. Después, en
+Settings → Networking, «Generate Domain» da la dirección. Tarda unos segundos en
+llenarse de unidades.
+
+| | Central | Conductor |
+|---|---|---|
+| Taxi | `DEMO-TAXI-CENTRAL` | `U-01` |
+| Mototaxi | `DEMO-MOTO-CENTRAL` | `M-01` |
+
+Ahí el conductor aparece quieto en Juliaca, estés donde estés, y no pide la
+ubicación. En Vercel no puede ir: el servidor mantiene conexiones abiertas y una
+base en disco.
+
+## En tu computadora
+
 Una central con doce unidades inventadas que se mueven por Juliaca y contestan
 solas. Corre entera en tu computadora, con una base aparte. Necesita
 [Node 22](https://nodejs.org). Los comandos son para **CMD de Windows**.

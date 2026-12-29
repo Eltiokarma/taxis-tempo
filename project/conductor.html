@@ -71,6 +71,7 @@
 <main id="puerta" class="pantalla" hidden>
   <div class="arriba"><span id="p-nombre"></span></div>
   <div class="centro">
+    <p id="p-practica" hidden>Es una demo: apareces en Juliaca, estés donde estés.</p>
     <div id="p-aviso" class="aviso" role="alert" hidden></div>
     <p class="sub">Tu unidad</p>
     <h1 class="grande titular" id="p-unidad"></h1>
@@ -133,6 +134,18 @@ const $ = (id) => document.getElementById(id);
 const guardada = sesion('r14_conductor_session');
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 
+// La demo en internet se mira desde cualquier ciudad, y a mil kilómetros no
+// hay carrera cercana: ahí el conductor aparece quieto en Juliaca. Sólo lo
+// prende el servidor (DEMO_DESPACHO, en config.js), nunca la dirección.
+if (window.DEMO_DESPACHO) {
+  const leer = () => ({ timestamp: Date.now(), coords: { latitude: -15.4958, longitude: -70.1322, accuracy: 8, speed: 0 } });
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+    watchPosition(ok) { setTimeout(() => ok(leer()), 50); return setInterval(() => ok(leer()), 2000); },
+    getCurrentPosition(ok) { setTimeout(() => ok(leer()), 50); },
+    clearWatch(id) { clearInterval(id); },
+  } });
+  $('p-practica').hidden = false;
+}
 let yo = null, modalidad = null, unidad = '';
 let enTurno = false;
 let servidor = null;      // lo último que contestó GET /mi-carrera
