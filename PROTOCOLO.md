@@ -960,7 +960,7 @@ unidad. Las de ruta no reciben ninguno de los dos.
 | `POST /mi-carrera/soltar` `{carreraId, motivo}` | `mecanica`, `lejos` u `otro`. Vuelve a la central con el motivo. Con el cliente a bordo, 409 |
 | `POST /mi-carrera/terminar` `{carreraId?, sinCliente?}` | Cierra la tomada y queda libre. `sinCliente`: llegó y no apareció |
 | `DELETE /admin/carreras/unidades/:id` | Gerencia: quita una unidad sin conductor ni carrera en curso; si no, 409 con quién |
-| `GET /mi-carrera/hoy` | Las suyas del día, sin la posición |
+| `GET /mi-carrera/hoy` | Las suyas del día, sin la posición, y `segundos` en turno hoy |
 | `GET /mi-carrera/periodo?dias=7\|30` | Lo suyo por día: `segundos` en turno y `terminadas`; y en total `sinCliente`, `dejadas`, `sinContestar`, `soltadas` |
 | `POST /disponible` `{libre}` | Ocupado o libre a mano |
 
