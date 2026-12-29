@@ -299,6 +299,13 @@ async function empresa(id, tipo, letra, cuantas) {
     await c.waitForSelector('#oferta:not([hidden])');
     await (await deslizar(c, .7))();
     await hasta(() => c.isVisible('#tomada'));
+    // El celular echado en el soporte: nada tapa el botón ni el SOS
+    for (const [w, h] of [[740, 360], [568, 320]]) {
+      await c.setViewportSize({ width: w, height: h }); await sleep(250);
+      const tapa = await c.evaluate(() => ['#avanzar', '#sos', '#c-problema'].filter(s => { const r = document.querySelector(s).getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.width < 180 || r.bottom > innerHeight || !e || !e.closest(s); }));
+      ok(T(`echado a ${w}×${h}: «Ya llegué», «No puedo ir» y el SOS se pueden tocar`), !tapa.length, tapa);
+    }
+    await foto(c, sello + '-conductor-16-echado'); await c.setViewportSize({ width: 360, height: 740 }); await sleep(250);
     await c.click('#c-problema'); await sleep(300); await foto(c, sello + '-conductor-11-no-puedo');
     await c.click('[data-suelta=lejos]');
     ok(T('el conductor la devuelve: la central lee por qué'), await seLee(k, '#paso', /ya no va: está muy lejos/) && await seLee(c, '#t-titulo', /^LIBRE$/), await k.innerText('#paso'));
@@ -307,6 +314,9 @@ async function empresa(id, tipo, letra, cuantas) {
     await k.click('[data-haz=reasignar]');
     ok(T('dársela a otra: el conductor lo lee y queda LIBRE'), await seLee(c, '#t-aviso', /a otra unidad/) && await seLee(c, '#t-titulo', /^LIBRE$/));
     ok(T('y la carrera vuelve a la lista'), await seLee(k, '#paso', /ya no va/));
+    await k.click('[data-haz=cancelar]');
+    await k.waitForSelector('[data-haz=deshacer]'); await foto(k, sello + '-central-13-deshacer'); await k.click('[data-haz=deshacer]');
+    ok(T('deshacer la cancelación: vuelve lista para mandar'), await seLee(k, '#paso', /Volvió a la lista/) && await hasta(async () => await k.locator('.mandar').count() > 0) && await k.locator('.abierta').count() === 1, await k.innerText('#paso'));
     await k.click('[data-haz=cancelar]');
 
     // ── el día ──
@@ -447,8 +457,24 @@ async function empresa(id, tipo, letra, cuantas) {
       ok(G('con conductor no se quita, y dice quién'), await seLee(e, '#hoja', /la maneja Elva/)); await e.click('[data-aconductores]');
       await e.click(`[data-cambia="${deLista.usuario}"]`); await e.selectOption('[name=a]', emp.v[1]); await e.screenshot({ path: `${SHOT}/gerencia-cambia-${ancho}.png` }); await e.click('#hoja .primario');
       ok(G('cambia al conductor de unidad'), await hasta(async () => !await e.isVisible('#hoja') && (await pedir('GET', '/admin/users', (await login(emp.id + '-G')).token)).b.users.find(u => u.unitId === deLista.usuario).vehicleId === emp.v[1]));
+      const suUnidad = async () => (await pedir('GET', '/admin/users', (await login(emp.id + '-G')).token)).b.users.find(u => u.unitId === deLista.usuario).vehicleId;
+      await e.click('[data-deshacer]'); ok(G('deshacer lo devuelve a la suya'), await seLee(e, '#cuerpo', /Quedó como estaba/) && await suUnidad() === emp.id + '-9');
+      await e.click(`[data-cambia="${deLista.usuario}"]`); await e.selectOption('[name=a]', emp.v[1]); await e.click('#hoja .primario'); await e.waitForSelector('[data-deshacer]');
+      // Lo cambian mientras mira la puerta: empieza en la nueva, sin rebotar
+      {
+        const cc = await abrir('conductor.html', 360); await cc.fill('#ingreso input >> nth=0', deLista.usuario); await cc.fill('#ingreso input[type=password]', deLista.clave); await cc.click('#ingreso button.primario'); await cc.waitForSelector('#puerta:not([hidden])');
+        const tk = (await login(emp.id + '-G')).token, a = (v) => pedir('POST', `/admin/users/${deLista.usuario}/combis`, tk, { combis: [v], actual: v });
+        await a(emp.id + '-9'); await cc.click('#empezar');
+        ok(G('si lo cambian en la puerta, empieza turno en la nueva'), await seLee(cc, '#t-titulo', /^LIBRE$/) && await seLee(cc, '#t-unidad', new RegExp(emp.id + '-9')) && await cc.isVisible('#turno'), await cc.innerText('body'));
+        ok(G('en turno no se lo puede cambiar'), (await a(emp.v[1])).s === 409);
+        await cc.click('#terminar-turno'); await cc.click('#terminar-turno'); await cc.waitForSelector('#puerta:not([hidden])');
+        ok(G('y al terminar el turno sí'), await hasta(async () => (await a(emp.v[1])).s === 200)); await cc.context().close();
+      }
       await parte('unidades'); await e.click(`[data-quita="${emp.id}-9"]`); await e.click('[data-hazquita]');
-      ok(G('y la quita'), await hasta(async () => !await e.isVisible('#hoja') && !(await e.innerText('#cuerpo')).includes(emp.id + '-9')));
+      await e.waitForSelector('[data-deshacer]'); await e.screenshot({ path: `${SHOT}/gerencia-deshacer-${ancho}.png` }); await e.click('[data-deshacer]');
+      ok(G('deshacer devuelve la unidad'), await seLee(e, '#cuerpo', /Quedó como estaba/) && await e.locator(`[data-quita="${emp.id}-9"]`).count() === 1);
+      await e.click(`[data-quita="${emp.id}-9"]`); await e.click('[data-hazquita]'); await e.waitForSelector('[data-deshacer]');
+      ok(G('y la quita'), await hasta(async () => !await e.isVisible('#hoja') && !await e.locator(`[data-quita="${emp.id}-9"]`).count()));
       ok(G('nada se sale de ancho con los botones nuevos'), await sobra() <= 0);
       await parte('conductores'); await e.click(`[data-baja="${deLista.usuario}"]`); await e.click('[data-hazbaja]'); await hasta(async () => !await e.isVisible('#hoja'));
       // Marca y reglas, y que la central las muestre

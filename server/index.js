@@ -1848,7 +1848,7 @@ for (const a of ['login', 'login_bloqueado', 'login_empresa_inactiva', 'creador_
 for (const a of ['desvio', 'vuelta_parcial', 'entrada_tardia', 'gps_simulado', 'gps_sospechoso',
                  'salio_solo', 'relevo', 'cambio_combi', 'sos', 'sos_atendido', 'grabacion',
                  'grabacion_pedida', 'grabacion_pedido_cancelado', 'aviso_visto', 'mensaje_a_central',
-                 'carrera_creada', 'carrera_ofrecida', 'carrera_tomada', 'carrera_dejada', 'carrera_vencida',
+                 'carrera_creada', 'carrera_ofrecida', 'carrera_tomada', 'carrera_dejada', 'carrera_vencida', 'carrera_reabierta',
                  'carrera_retirada', 'carrera_cancelada', 'carrera_terminada',
                  'carrera_sigue_sola', 'carrera_frenada', 'carrera_paso', 'carrera_soltada', 'lugar_guardado', 'lugar_borrado', 'carrera_ajustes', 'carrera_reasignada', 'informe_carreras'])
   CLASE_AUDIT[a] = 'operacion';
@@ -7003,15 +7003,18 @@ app.post('/admin/users/importar', requireDispatch, (req, res) => {
 });
 async function importarPersonas(req, res) {
   let filas;
+  // Con despacho, las filas se cuentan como en el Excel (también las vacías) y
+  // la columna de la unidad puede llamarse como la unidad
+  const despacha = carreras.empresaDespacha(req.empresa);
   try {
     // En un hilo aparte con techo de memoria y de tiempo (ver planilla.js):
     // una planilla dañada o armada a propósito no puede tirar el servidor
     if (typeof req.body?.texto === 'string' && req.body.texto.trim()) {
-      filas = await planilla.leerPlanillaAislada({ texto: req.body.texto });
+      filas = await planilla.leerPlanillaAislada({ texto: req.body.texto, conVacias: despacha });
     } else if (typeof req.body?.archivo === 'string' && req.body.archivo) {
       const bytes = Buffer.from(req.body.archivo.replace(/^data:[^,]*,/, ''), 'base64');
       if (bytes.length > 700 * 1024) return res.status(413).json({ error: 'La planilla pesa más de 700 kB: pártela en varias' });
-      filas = await planilla.leerPlanillaAislada({ bytes, nombre: String(req.body?.nombre || '') });
+      filas = await planilla.leerPlanillaAislada({ bytes, nombre: String(req.body?.nombre || ''), conVacias: despacha });
     } else {
       return res.status(400).json({ error: 'Sube una planilla o pega las celdas' });
     }
@@ -7030,12 +7033,13 @@ async function importarPersonas(req, res) {
   const ignoradas = [];
   titulos.forEach((t, i) => {
     const n = tituloNormal(t);
-    const campo = Object.keys(COLUMNAS_ALTA).find(k => COLUMNAS_ALTA[k].includes(n));
+    const campo = Object.keys(COLUMNAS_ALTA).find(k => COLUMNAS_ALTA[k].includes(n)) || (despacha && carreras.esTituloDeUnidad(req.empresa, n) ? 'combi' : undefined);
     if (campo && indice[campo] === undefined) indice[campo] = i;
     else if (t) ignoradas.push(t);
   });
   const datos = filas.slice(iTitulos + 1);
-  if (datos.length > 500) return res.status(400).json({ error: `Son ${datos.length} personas: el tope por planilla es 500. Pártela en varias` });
+  const llenas = datos.filter(f => f.some(c => c !== '')).length;
+  if (llenas > 500) return res.status(400).json({ error: `Son ${llenas} personas: el tope por planilla es 500. Pártela en varias` });
 
   const confirmar = req.body?.confirmar === true;
   const tomados = new Set();
@@ -7043,6 +7047,7 @@ async function importarPersonas(req, res) {
   const valor = (f, k) => (indice[k] === undefined ? '' : String(f[indice[k]] ?? '').trim());
   const correr = () => {
     datos.forEach((f, j) => {
+      if (!f.some(c => c !== '')) return;
       const numero = iTitulos + j + 2;   // la fila como la ve la planilla (con títulos en la 1)
       const nombre = valor(f, 'nombre');
       const rolTexto = valor(f, 'rol');
@@ -7055,6 +7060,11 @@ async function importarPersonas(req, res) {
       const fila = { fila: numero, usuario, nombre, alias: valor(f, 'alias') || null,
         rol: role, combi: valor(f, 'combi') || null, claveGenerada: !claveDada, usuarioGenerado: generadoUsuario };
       if (!role) { resultado.push({ ...fila, ok: false, motivo: `No sé qué rol es «${rolTexto}»: tiene que ser chofer o cobrador` }); return; }
+      if (despacha && !nombre) { resultado.push({ ...fila, ok: false, motivo: 'Falta el nombre' }); return; }
+      // «u-01» por «U-01» es lo primero que se escribe distinto en un Excel
+      if (despacha && fila.combi && !vehicleOf(fila.combi)) {
+        fila.combi = db.prepare('SELECT vehicleId FROM vehicles WHERE companyId = ? AND vehicleId = ? COLLATE NOCASE').get(req.empresa, fila.combi)?.vehicleId || fila.combi;
+      }
       // La combi es obligatoria en la planilla. De a uno, un chofer sin combi
       // crea una con su mismo código (sólo la gerencia); en una planilla eso
       // llenaba la flota de combis llamadas «raul.condori».
@@ -7438,6 +7448,10 @@ app.post('/admin/users/:unitId/combis', requireDispatch, (req, res) => {
   }
   if (actual !== u.vehicleId && enRutaEn(u)) {
     return res.status(409).json({ error: `Está en ruta en ${u.vehicleId}: tiene que salir de ruta antes de cambiarlo de combi.` });
+  }
+  // Sin señal ya no figura en turno, pero puede seguir con un cliente arriba
+  if (actual !== u.vehicleId && carreras.llevandoDe(u.vehicleId) === unitId) {
+    return res.status(409).json({ error: `Tiene una carrera en curso con ${u.vehicleId}. Espera a que termine, o que la central se la dé a otra unidad.`, motivo: 'carrera' });
   }
   const todaLaRuta = req.body?.todaLaRuta === true ? 1 : 0;
   db.transaction(() => {

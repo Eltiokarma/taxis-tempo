@@ -40,7 +40,7 @@ const PAGINA = () => `<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Demo de despacho</title>
-<link rel="icon" href="/icon-192.png">
+<link rel="icon" href="/icon-conductor-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@700;800&display=swap">
 <link rel="stylesheet" href="/carreras-comun.css">
 <style>

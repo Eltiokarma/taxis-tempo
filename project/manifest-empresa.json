@@ -1,0 +1,25 @@
+{
+  "name": "Tu empresa · Taxis Tempo",
+  "short_name": "Empresa",
+  "description": "Tu flota, tu gente y los números",
+  "id": "/empresa.html",
+  "start_url": "/empresa.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7FAFD",
+  "theme_color": "#F7FAFD",
+  "icons": [
+    {
+      "src": "icon-empresa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-empresa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

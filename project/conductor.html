@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#F7FAFD">
 <title>Conductor</title>
 <link rel="manifest" href="manifest-conductor.json">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon-conductor-192.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@700;800&display=swap">
 <link rel="stylesheet" href="carreras-comun.css">
@@ -177,9 +177,19 @@
   .ayuda dt { font-weight: 800; margin-top: 14px; } .ayuda dd { margin: 2px 0 0; color: var(--fg2); }
 
   @media (max-height: 650px) { .auto { max-height: 64px; overflow: hidden; } .metro { display: none; } }
+  @media (max-height: 720px) { .centro:has(.aviso:not([hidden])) .auto { display: none; } }
   @media (max-height: 620px) { .boton { min-height: 68px; } .fila > * { min-height: 50px; } #tomada .boton { min-height: 60px; } .riel div { min-height: 84px; } .riel i { width: 68px; height: 68px; margin: -34px; }
     #hoja .grande { font-size: 56px; } .grande { font-size: clamp(40px, 13vw, 72px); } .centro { gap: 6px; } #sos { height: 52px; margin: 6px 16px; } #nav button { min-height: 52px; } .auto { display: none; } .cartel .cara { min-height: 72px; padding: 4px 6px 6px; } .cartel { padding-bottom: 4px; } .grande[data-largo=medio] { font-size: clamp(36px, 11vw, 64px); } .grande[data-largo=largo] { font-size: clamp(28px, 9vw, 56px); } }
   @media (min-width: 700px) { #turno .fila, #turno .boton, #puerta .boton, #puerta .fila, #tomada .pie, #sos, #nav { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; } .franja { justify-content: center; } .franja span { flex: 0 1 auto; } }
+  /* El celular echado en el soporte: el letrero a un lado, los botones al otro */
+  @media (max-height: 480px) and (min-aspect-ratio: 1) {
+    #puerta, #turno { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; row-gap: 0; padding-bottom: 6px; } #puerta[hidden], #turno[hidden] { display: none; }
+    #puerta > .cab, #turno > .cab { grid-column: 1 / -1; } #puerta > .centro, #turno > .centro { grid-row: 2 / 4; } #puerta > .boton, #turno > .boton { grid-column: 2; align-self: end; margin: 0 0 8px; } #puerta > .fila, #turno > .fila { grid-column: 2; grid-row: 3; }
+    .auto, #p-practica { display: none; } .letrero .grande.grande[data-largo] { font-size: clamp(30px, 6vw, 52px); } .aviso { padding: 6px 12px; font-size: 16px; }
+    #abajo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } #abajo[hidden] { display: none; } #abajo:has(#nav[hidden]) { grid-template-columns: 1fr; } #sos, #nav { max-width: none; } #abajo #sos { width: auto; margin: 6px 16px; }
+    #tomada { flex-direction: row; } #tomada #mapa { flex: 1 1 0; min-width: 0; } #tomada .pie { flex: 1.5 1 0; min-width: 0; max-width: none; margin: 0; gap: 6px; padding: 8px 12px; align-content: safe center; overflow-y: auto; }
+    #tomada .sobre { right: calc(60% + 10px); } #tomada .boton { min-height: 52px; font-size: 22px; position: sticky; bottom: 0; } #tomada .fila > * { min-height: 44px; } #tomada h1 { font-size: 19px; } #tomada .ref { font-size: 17px; } .pasos br, .pasos br + .dato { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -403,7 +413,7 @@ $('salir').addEventListener('click', () => { RT.logout(yo.token); RT.olvidarSesi
 // Este toque es el que habilita el sonido: sin él, el navegador calla la voz
 $('empezar').addEventListener('click', () => {
   habilitarSonido(); retenerPantalla();
-  enTurno = true; letrero = ''; empezo = performance.now(); sinMando = 0; gpsMal = null; socketVivo = false;
+  enTurno = recien = true; letrero = ''; empezo = performance.now(); sinMando = 0; gpsMal = null; socketVivo = false;
   setTimeout(pintar, 4100);
   RT.on('status', ({ connected }) => { socketVivo = connected; pintar(); if (connected) sincronizar(); });
   RT.on('state', (s) => {
@@ -419,7 +429,14 @@ $('empezar').addEventListener('click', () => {
   RT.on('gpsrole', (m) => { if (enTurno && m.reporting === false) mostrarPuerta(m.reason || 'Otra persona tomó esta unidad.'); });
   RT.on('autherror', (m) => sesionTerminada(m.error));
   // Llega en cada conexión, con la unidad de hoy: sólo importa si es otra
-  RT.on('combi', (m) => { if (!enTurno || !m.vehicleId || m.vehicleId === unidad) return; mostrarPuerta('La central cambió tu unidad. Empieza turno de nuevo.'); traerUnidad(); });
+  RT.on('combi', (m) => {
+    const primera = recien; recien = false;
+    if (!enTurno || !m.vehicleId || m.vehicleId === unidad) return;
+    // Lo cambiaron justo antes de empezar: el servidor ya lo tiene en turno en
+    // la nueva, y mandarlo a la puerta dejaba esa unidad andando sin nadie
+    if (primera) { unidad = m.vehicleId; yo.vehicleId = unidad; guardada.guardar(yo); nota = `Ahora manejas ${unidad}.`; pintar(); return; }
+    mostrarPuerta('La central cambió tu unidad. Empieza turno de nuevo.'); traerUnidad();
+  });
   RT.on('carrera', alLlegar);
   RT.on('history', (items) => { mensajes = items.map(mensaje); pintarChat(); });
   RT.on('chat', alMensaje); RT.on('voice', alMensaje); RT.on('photo', alMensaje);
@@ -431,6 +448,7 @@ $('empezar').addEventListener('click', () => {
   RT.connect({ token: yo.token, unitId: yo.unitId, progreso: false });
   pintar();
 });
+let recien = false;
 let confirmarFin = null;
 $('terminar-turno').addEventListener('click', () => {
   const b = $('terminar-turno');
@@ -450,9 +468,18 @@ $('terminar-turno').addEventListener('click', () => {
 // esa respuesta ya es vieja y se pide otra.
 let movida = 0, sincronizando = false, otraVez = false, sinMando = 0, reintento = null;
 async function traerUnidad() {
-  try { const r = await api('GET', '/mi-carrera', yo.token); unidad = r.vehicleId; yo.vehicleId = unidad; guardada.guardar(yo); letra('p-unidad', unidad); }
+  try {
+    const r = await api('GET', '/mi-carrera', yo.token);
+    if (enTurno || !yo || r.vehicleId === unidad) return;
+    unidad = r.vehicleId; yo.vehicleId = unidad; guardada.guardar(yo); letra('p-unidad', unidad);
+    $('p-aviso').textContent = `Ahora manejas ${unidad}.`; $('p-aviso').hidden = false; traerPeriodo();
+  }
   catch (e) { if (e.status === 401 || e.status === 404) sesionTerminada(); }
 }
+// En la puerta no hay socket: la unidad que le asignen se ve igual
+const enPuerta = () => yo && !enTurno && !document.hidden && !$('puerta').hidden;
+setInterval(() => { if (enPuerta()) traerUnidad(); }, 15_000);
+document.addEventListener('visibilitychange', () => { if (enPuerta()) traerUnidad(); });
 async function sincronizar() {
   if (!enTurno) return;
   if (sincronizando) { otraVez = true; return; }

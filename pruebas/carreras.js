@@ -218,7 +218,7 @@ async function conTipo(tipo, X) {
     const desde = Date.now();
     await hasta(() => q0.ultimo('carrera_retirada'), 25000);
     const tardo = Date.now() - desde;
-    ok(T('sin respuesta, vence sola a su hora'), q0.ultimo('carrera_retirada')?.motivo === 'vencida' && Math.abs(tardo - espera) < 1500 && q1.ultimo('carrera_cambio')?.carrera.estado === 'pendiente', tardo);
+    ok(T('sin respuesta, vence sola a su hora'), q0.ultimo('carrera_retirada')?.motivo === 'vencida' && Math.abs(tardo - espera) < 1500 && await hasta(() => q1.ultimo('carrera_cambio')?.carrera.estado === 'pendiente'), tardo);
   }
 
   // ── (4) dos operadoras a la vez ──
@@ -289,6 +289,18 @@ async function conTipo(tipo, X) {
 
   // ── cómo trabaja la empresa ──
   const ger = (await login(id + '-G')).token;
+  // La lista difícil: título suelto, columnas en otro orden, filas en blanco, repetidas y a medias
+  {
+    const subir = (extra) => pedir('POST', '/admin/users/importar', ger, extra), M = ['Taxi', 'Móvil', 'Unidad'][tipo === 'taxi' ? 0 : 2];
+    const csv = ['Conductores 2026', '', `Celular;${M};Apellidos y nombres;Usuario`, `951;${V[2]};Ramos Pilco Inés;`, '', `95-x;${V[3].toLowerCase()};Ñaupa Cutipa José;`, `1;NO-HAY;Sin Unidad;`, `2;${V[2]};;`, `3;;Sin Movil;`, `951;${V[2]};Ramos Pilco Inés;`, `4;${V[2]};Uno Dos;${X}rep`, `5;${V[2]};Otro Dos;${X}REP`].join('\r\n');
+    const cuantos = async () => (await pedir('GET', '/admin/users', ger)).b.users.length, antes = await cuantos();
+    const rev = (await subir({ archivo: Buffer.from('\ufeff' + csv).toString('base64'), nombre: 'lista.csv' })).b, de = (n) => rev.filas?.find(f => f.fila === n);
+    ok(T('lista: cada fila lleva el número de su Excel, con las vacías contadas'), rev.filas?.map(f => f.fila).join() === '4,6,7,8,9,10,11,12', rev);
+    ok(T('lista: entran las buenas y cada mala dice por qué'), de(4)?.ok && de(11)?.ok && /NO-HAY/.test(de(7)?.motivo) && /nombre/i.test(de(8)?.motivo) && de(6)?.combi === V[3] && de(6).ok && /Falta la/.test(de(9)?.motivo) && /Ya hay alguien/.test(de(10)?.motivo) && /ya está|existe|tomado/i.test(de(12)?.motivo), rev.filas);
+    ok(T('lista: avisa qué columna no usa, y revisar no crea a nadie'), rev.ignoradas?.join() === 'Celular' && await cuantos() === antes, rev.ignoradas);
+    const x = (await subir({ archivo: require('fs').readFileSync(__dirname + '/planillas/despacho-dificil.xlsx').toString('base64'), nombre: 'a.xlsx' })).b;
+    ok(T('lista en .xlsx: también cuenta las filas que Excel no guarda'), x.filas?.map(f => f.fila).join() === '4,6,7,8,9,10,11,12', x);
+  }
   // Quitar una unidad: sólo la gerencia, sólo la suya y sólo si nadie la maneja
   const gerAjena = (await login(otra + '-G')).token, quitar = (tk, v) => pedir('DELETE', '/admin/carreras/unidades/' + v, tk);
   await pedir('POST', '/admin/vehicles', ger, { vehicleId: id + '-LIBRE' });
@@ -339,6 +351,21 @@ async function conTipo(tipo, X) {
   await responder(V[0], o5, true);
   r = await pedir('POST', `/admin/carreras/${c5}/cancelar`, c1, {});
   ok(T('cancelar la tomada: la unidad vuelve a estar libre'), r.b.carrera?.estado === 'cancelada' && (await pedir('GET', '/mi-carrera', t[V[0]])).b.libre === true, r);
+
+  // ── deshacer la cancelación ──
+  const deshacer = (cid, tk = c1) => pedir('POST', `/admin/carreras/${cid}/deshacer`, tk, {});
+  ok(T('deshacer: ni otra empresa ni una terminada'), (await deshacer(c5, ajena.token)).s === 404 && (await deshacer(cid)).s === 409);
+  r = await deshacer(c5);
+  ok(T('deshacer: vuelve a la lista sin unidad y con su voz; repetirlo no cambia nada'), r.b.carrera?.estado === 'pendiente' && !r.b.carrera.vehicleId && r.b.carrera.tieneAudio && (await deshacer(c5)).b.repetida === true, r);
+  r = await ofrecer(c5, V[0]);
+  ok(T('y se la puede volver a tomar la misma'), (await responder(V[0], r.b.carrera?.oferta?.ofertaId, true)).s === 200, r);
+  // Con el cliente arriba y sin señal ya no figura en turno: igual no se lo mueve
+  {
+    const g2 = (await login(id + '-G')).token, quien = (await pedir('GET', '/admin/users', g2)).b.users.find(u => u.vehicleId === V[0] && u.role === 'driver');
+    r = await pedir('POST', `/admin/users/${quien.unitId}/combis`, g2, { combis: [V[1]], actual: V[1] });
+    ok(T('con una carrera en curso no se lo cambia de unidad'), r.s === 409, r);
+  }
+  await pedir('POST', `/admin/carreras/${c5}/cancelar`, c1, {});
 
   // ── otro conductor con el mando ──
   const g = (await login(id + '-G')).token;
@@ -397,7 +424,7 @@ async function conTipo(tipo, X) {
   for (const [m, ruta, tk, b] of [['GET', '/admin/carreras', lr.token], ['POST', '/admin/carreras', lr.token, { ...CLIENTE, referencia: 'x' }],
     ['GET', '/admin/carreras/1/cercanos', lr.token], ['POST', '/admin/carreras/1/ofrecer', lr.token, { vehicleId: 'R-01' }], ['POST', '/admin/carreras/1/cancelar', lr.token, {}],
     ['GET', '/mi-carrera', lc.token], ['GET', '/mi-carrera/periodo?dias=7', lc.token], ['POST', '/mi-carrera/recibida', lc.token, { ofertaId: 1 }], ['POST', '/mi-carrera/responder', lc.token, { ofertaId: 1, toma: true }],
-    ['DELETE', '/admin/carreras/unidades/R-01', lr.token], ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/mi-carrera/paso', lc.token, { carreraId: 1, paso: 'llegue' }], ['POST', '/mi-carrera/soltar', lc.token, { carreraId: 1, motivo: 'otro' }], ['GET', '/mi-carrera/hoy', lc.token],
+    ['DELETE', '/admin/carreras/unidades/R-01', lr.token], ['POST', '/admin/carreras/1/deshacer', lr.token, {}], ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/mi-carrera/paso', lc.token, { carreraId: 1, paso: 'llegue' }], ['POST', '/mi-carrera/soltar', lc.token, { carreraId: 1, motivo: 'otro' }], ['GET', '/mi-carrera/hoy', lc.token],
     ['GET', '/admin/lugares', lr.token], ['GET', '/admin/carreras/ajustes', lr.token], ['GET', '/admin/carreras/periodo', lr.token], ['POST', '/disponible', lc.token, { libre: true }]]) {
     ok(`ruta: ${m} ${ruta} es 404`, (await pedir(m, ruta, tk, b)).s === 404);
   }
@@ -413,7 +440,7 @@ async function conTipo(tipo, X) {
 
   { const db = new Database(DB, { readonly: true });
     const clases = db.prepare("SELECT DISTINCT action, clase FROM audit WHERE action LIKE 'carrera_%'").all();
-    ok('todo queda en la Actividad, como operación del día', clases.length === 11 && clases.every(x => x.clase === 'operacion'), clases); db.close(); }
+    ok('todo queda en la Actividad, como operación del día', clases.length === 12 && clases.every(x => x.clase === 'operacion'), clases); db.close(); }
 })().catch(e => { ok('la suite corrió entera', false, e.stack); })
   .finally(async () => {
     if (servidor) await apagar('SIGTERM').catch(() => {});

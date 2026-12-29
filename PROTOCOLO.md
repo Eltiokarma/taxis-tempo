@@ -959,6 +959,7 @@ unidad. Las de ruta no reciben ninguno de los dos.
 | `POST /mi-carrera/paso` `{carreraId, paso}` | `voy`, `llegue` o `abordo`: adónde quedar, no «el siguiente». Repetirlo no avanza dos veces, y volver atrás borra las horas |
 | `POST /mi-carrera/soltar` `{carreraId, motivo}` | `mecanica`, `lejos` u `otro`. Vuelve a la central con el motivo. Con el cliente a bordo, 409 |
 | `POST /mi-carrera/terminar` `{carreraId?, sinCliente?}` | Cierra la tomada y queda libre. `sinCliente`: llegó y no apareció |
+| `POST /admin/carreras/:id/deshacer` | Hasta 10 minutos después de cancelarla, la devuelve a `pendiente`, sin unidad y con su voz |
 | `DELETE /admin/carreras/unidades/:id` | Gerencia: quita una unidad sin conductor ni carrera en curso; si no, 409 con quién |
 | `GET /mi-carrera/hoy` | Las suyas del día, sin la posición, y `segundos` en turno hoy |
 | `GET /mi-carrera/periodo?dias=7\|30` | Lo suyo por día: `segundos` en turno y `terminadas`; y en total `sinCliente`, `dejadas`, `sinContestar`, `soltadas` |

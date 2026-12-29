@@ -103,6 +103,9 @@ function leerXlsx(buf) {
   const filas = [];
   for (const fm of hoja.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     const fila = [];
+    // Excel no escribe las filas en blanco: se saltan de número. Van vacías
+    const r = Number((/\br="(\d+)"/.exec(fm[1]) || [])[1]);
+    while (r <= MAX_FILAS && filas.length < r - 1) filas.push([]);
     // Una fila OCULTA (o filtrada) no se importa: suele ser justo la gente
     // que la cooperativa escondió porque ya no está, y se daba de alta igual
     // (auditoría 11/11). Va vacía y no salteada, para que los números de
@@ -170,7 +173,8 @@ function leerOds(buf) {
 // manera de CSV (las comillas dobles se duplican adentro).
 function leerTexto(texto) {
   texto = String(texto || '').replace(/^﻿/, '');
-  const primera = texto.split(/\r?\n/).find(l => l.trim()) || '';
+  // La primera línea con separador: arriba puede haber un título suelto
+  const primera = texto.split(/\r?\n/, 50).find(l => /[\t;,]/.test(l)) || '';
   const cuenta = (c) => primera.split(c).length - 1;
   const sep = cuenta('\t') > 0 ? '\t' : cuenta(';') > cuenta(',') ? ';' : ',';
   const filas = [];
@@ -204,7 +208,9 @@ function decodificar(buf) {
 // La entrada: los bytes del archivo (con su nombre, si se sabe) o el texto
 // pegado. Se decide por el contenido, no por el nombre: un .csv que en
 // realidad es un .xlsx renombrado se lee igual.
-function leerPlanilla({ bytes = null, nombre = '', texto = null } = {}) {
+// `conVacias` deja las filas en blanco en su lugar, para que el número de
+// fila que se le dice a la persona sea el de su Excel.
+function leerPlanilla({ bytes = null, nombre = '', texto = null, conVacias = false } = {}) {
   let filas;
   if (texto != null) filas = leerTexto(texto);
   else {
@@ -228,7 +234,9 @@ function leerPlanilla({ bytes = null, nombre = '', texto = null } = {}) {
     }
   }
   // Sin filas vacías y con los espacios recortados
-  filas = filas.map(f => f.map(c => String(c ?? '').trim())).filter(f => f.some(c => c !== ''));
+  filas = Array.from(filas, f => (f || []).map(c => String(c ?? '').trim()));
+  if (!conVacias) filas = filas.filter(f => f.some(c => c !== ''));
+  else while (filas.length && !filas[filas.length - 1].some(c => c !== '')) filas.pop();
   if (filas.length > MAX_FILAS) throw new Error(`La planilla tiene más de ${MAX_FILAS} filas: pártela en varias`);
   return filas;
 }

@@ -34,6 +34,9 @@ Todas se pueden deshacer. Las que conviene confirmar van primero.
 | La lista de Excel se revisa antes de crear nada | Un error de columna crearía cuentas de más | `revisarLista` en `project/empresa.html` |
 | El tablero del conductor muestra horas y carreras de hoy, nunca soles | La app no mide distancia cobrada ni tarifa: un monto sería inventado | `pintarMetro` en `project/conductor.html`; `segundos` en `GET /mi-carrera/hoy` |
 | El letrero se prende con un parpadeo y el auto se hunde cuando sube el pasajero; con movimiento reducido cambia de golpe | El cambio se nota sin leer, y la palabra, la luz y las siluetas dicen lo mismo | `ponerLetrero` y `resorte` en `project/conductor.html`; `TECHOS` en `project/carreras-comun.js` |
+| Una carrera cancelada se puede deshacer durante 10 minutos; vuelve a la lista sin unidad | A la unidad que la tenía ya se le avisó que no va: devolvérsela sin preguntar sería peor | `/admin/carreras/:id/deshacer` en `server/carreras.js` |
+| En la gerencia, quitar una unidad y cambiar a un conductor se deshacen en el mismo lugar; dar de baja no | La baja borra datos de la persona | `hecho` en `project/empresa.html` |
+| Cada pantalla de despacho tiene su ícono, dibujado con código | Usaban los de la app de combis y en el celular no se distinguían | `herramientas/iconos-despacho.js` |
 
 ## Pendiente para el dueño del proyecto
 

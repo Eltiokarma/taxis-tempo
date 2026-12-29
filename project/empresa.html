@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F7FAFD">
 <title>Tu empresa</title>
-<link rel="icon" href="icon-despacho-192.png">
+<link rel="manifest" href="manifest-empresa.json">
+<link rel="icon" href="icon-empresa-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@700;800&display=swap">
 <link rel="stylesheet" href="carreras-comun.css">
 <style>
@@ -45,6 +46,7 @@
   input[type=file]:focus-visible + label { outline: 3px solid var(--acento); outline-offset: 2px; }
   .opciones.dosfilas button { min-height: 64px; }
   @media (max-width: 599px) { .colores button { width: 44px; min-height: 44px; } .opciones.dosfilas { grid-auto-flow: row; } .barras.horas b { display: none; } .cifras { grid-template-columns: 1fr 1fr; } }
+  .hecho { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; font-weight: 600; } .hecho span { flex: 1 1 150px; } .hecho button { color: var(--fg); }
   #boton-fijo { justify-self: start; min-width: 200px; }
 </style>
 </head>
@@ -67,7 +69,7 @@ const PARTES = [['numeros', 'Números'], ['unidades', 'Unidades'], ['conductores
 const guardada = sesion('r14_dispatch_session');
 const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 let yo = null, empresa = null, puedeEditar = false, modalidad = null, marca = null, parte = 'numeros', periodo = 7, turno = 0;
-let personas = new Map(), flota = [], entregadas = null, planilla = null;
+let personas = new Map(), flota = [], entregadas = null, planilla = null, hecho = null;
 
 function salir(aviso) {
   guardada.borrar(); yo = null; entregadas = planilla = null; if ($('hoja').open) $('hoja').close(); $('app').hidden = true; $('ingreso').hidden = false;
@@ -101,7 +103,7 @@ document.querySelector('nav').addEventListener('click', (ev) => { const b = ev.t
 async function mostrar() {
   const mio = ++turno, pide = parte;
   $('cuerpo').innerHTML = '<p role="status">Cargando…</p>';
-  try { const html = await PINTA[pide](); if (mio === turno) { $('cuerpo').innerHTML = html; scrollTo(0, 0); } }
+  try { const html = await PINTA[pide](); if (mio === turno) { if (hecho && hecho.parte !== pide) hecho = null; $('cuerpo').innerHTML = (hecho ? `<div class="${hecho.mal ? 'error' : 'bien'} hecho" role="status"><span>${esc(hecho.t)}</span>${hecho.deshacer ? '<button data-deshacer>Deshacer</button>' : ''}</div>` : '') + html; scrollTo(0, 0); } }
   catch (e) { if (yo && mio === turno) $('cuerpo').innerHTML = `<div class="error" role="alert">${esc(e.message)}</div><button style="margin-top:12px" data-otra>Reintentar</button>`; }
 }
 const soloMira = () => puedeEditar ? '' : '<div class="aviso">Tu cuenta ve esto, pero lo cambia la gerencia de toda la empresa.</div>';
@@ -264,6 +266,11 @@ $('cuerpo').addEventListener('click', async (ev) => {
   if (b.dataset.otra !== undefined) mostrar();
   if (b.dataset.color || b.dataset.orden) { for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x === b); if (b.dataset.orden) b.form.querySelector('[data-explica]').textContent = EXPLICA[b.dataset.orden]; decir(b.form, '', ''); }
   if (b.dataset.sinlogo !== undefined) { try { await ponerLogo(null); b.remove(); } catch (e) { decir(b.form, 'error', e.message); } }
+  if (b.dataset.deshacer !== undefined && hecho?.deshacer) {
+    b.disabled = true; const d = hecho.deshacer;
+    try { await d(); hecho = { t: 'Quedó como estaba.', parte }; } catch (e) { hecho = { t: 'No se pudo deshacer. ' + enUnidades(e.message), parte, mal: true }; }
+    mostrar(); return;
+  }
   if (b.dataset.quita) hoja(`Quitar ${b.dataset.quita}`, b.dataset.gente
     ? `<p>Todavía la maneja ${esc(b.dataset.gente)}. Primero cámbialo de ${esc(modalidad.unidad)} o dale de baja, y después la quitas.</p><button class="primario" style="width:100%" data-aconductores>Ir a Conductores</button>`
     : `<p>Deja de salir en el mapa y en la lista. Las carreras que hizo se conservan, y si la agregas otra vez con el mismo código sigue siendo la misma.</p><button style="width:100%;background:var(--sos);color:var(--sobrePin)" data-hazquita="${esc(b.dataset.quita)}">Quitar ${esc(b.dataset.quita)}</button>`);
@@ -294,7 +301,7 @@ function hojaCambia(p) {
 // ─── LA LISTA DE EXCEL ───────────────────────────────────────
 // Primero se revisa sin crear nada, y recién con el visto se crean. El
 // servidor habla de combis; acá son unidades.
-const enUnidades = (t) => String(t).replace(/combi/g, 'unidad').replace(/Combi/g, 'Unidad').replace(/unidads/g, 'unidades').replace(/Unidads/g, 'Unidades').replace(/chofer/g, 'conductor');
+const enUnidades = (t) => String(t).replace(/Está en ruta en (\S+): tiene que.*/, 'Ya está en turno con $1. Cuando lo termine, lo cambias.').replace(/El vehículo (\S+) no existe/, (_, v) => `La unidad ${v} no existe: agrégala primero en «${mayus(modalidad.unidades)}»`).replace(/combi/g, 'unidad').replace(/Combi/g, 'Unidad').replace(/unidads/g, 'unidades').replace(/Unidads/g, 'Unidades').replace(/chofer/g, 'conductor');
 const bajar = (nombre, texto) => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob(['\ufeff' + texto], { type: 'text/csv;charset=utf-8' })); a.href = u; a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
 // Una celda que empieza con = + - @ Excel la ejecuta: va con apóstrofo
 const celda = (t) => { let x = String(t ?? ''); if (/^[=+\-@\t]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };
@@ -315,8 +322,9 @@ async function revisarLista(archivo) {
     planilla = mia;
     // En taxi sólo hay conductores: un cobrador se marca y no se deja pasar
     const cobra = r.filas.filter(f => f.ok && f.rol !== 'driver'), mal = [...cobra.map(f => ({ ...f, motivo: 'Aquí solo entran conductores: corrige la columna del rol' })), ...r.filas.filter(f => !f.ok)].sort((a, b) => a.fila - b.fila), bien = r.filas.filter(f => f.ok && f.rol === 'driver');
-    hoja('Así quedaría', `<p><b>${bien.length} ${bien.length === 1 ? 'cuenta lista' : 'cuentas listas'}</b>${mal.length ? ` y ${mal.length} con algo por corregir` : ''}. Todavía no se creó nada.</p>
+    hoja('Así quedaría', `<p><b>${bien.length || 'Ninguna'} ${bien.length < 2 ? 'cuenta lista' : 'cuentas listas'}</b>${mal.length ? ` y ${mal.length} con algo por corregir` : ''}. Todavía no se creó nada.</p>
       ${mal.length ? `<ul class="filas">${mal.map(f => `<li><span class="que"><b>Fila ${f.fila}${f.nombre ? ': ' + esc(f.nombre) : ''}</b><small>${esc(enUnidades(f.motivo))}</small></span></li>`).join('')}</ul>` : ''}
+      ${r.ignoradas.length ? `<p>No usamos ${r.ignoradas.length === 1 ? 'la columna' : 'las columnas'} ${r.ignoradas.map(x => '«' + esc(x) + '»').join(', ')}.</p>` : ''}
       ${bien.length ? `<h3>Se crean</h3><ul class="filas">${bien.map(f => `<li><span class="que"><b>${esc(f.nombre)}</b><small>${esc(f.usuario)}</small></span><b class="dato">${esc(f.combi)}</b></li>`).join('')}</ul>` : ''}
       <div class="pila" style="margin-top:16px">${bien.length && !cobra.length ? `<button class="primario" data-crealista>Crear ${bien.length === 1 ? 'la cuenta' : `las ${bien.length} cuentas`}</button>` : ''}<button data-lista>Elegir otro archivo</button></div>`);
   } catch (e) { if (yo) hojaLista(enUnidades(e.message)); }
@@ -334,8 +342,9 @@ $('hoja').addEventListener('submit', async (ev) => {
   b.disabled = true; b.textContent = 'Cambiando…';
   try {
     await pedir('POST', `/admin/users/${encodeURIComponent(id)}/combis`, { combis: [...new Set([...p.combis.filter(c => c !== p.vehicleId), a])], todaLaRuta: p.todaLaRuta, actual: a });
+    hecho = { t: `${p.name || p.driverName || id} pasó a ${a}.`, parte: 'conductores', deshacer: () => pedir('POST', `/admin/users/${encodeURIComponent(id)}/combis`, { combis: p.combis.includes(p.vehicleId) ? p.combis : [...p.combis, p.vehicleId], todaLaRuta: p.todaLaRuta, actual: p.vehicleId }) };
     $('hoja').close(); await mostrar();
-  } catch (e) { decir(f, 'error', e.status === 409 ? `Está en turno con ${p.vehicleId}. Cuando lo termine, lo cambias.` : enUnidades(e.message)); b.disabled = false; b.textContent = 'Cambiarlo'; }
+  } catch (e) { decir(f, 'error', e.status === 409 && e.datos?.motivo !== 'carrera' ? `Está en turno con ${p.vehicleId}. Cuando lo termine, lo cambias.` : enUnidades(e.message)); b.disabled = false; b.textContent = 'Cambiarlo'; }
 });
 $('hoja').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if (!b || b.disabled) return;
@@ -344,7 +353,7 @@ $('hoja').addEventListener('click', async (ev) => {
   if (b.dataset.lista !== undefined) hojaLista();
   if (b.dataset.modelo !== undefined) bajar('conductores.csv', ['Nombre;Usuario;Unidad', ...flota.map(v => `;;${celda(v.vehicleId)}`)].join('\r\n'));
   if (b.dataset.bajaclaves !== undefined) bajar('claves-conductores.csv', [['Nombre', 'Usuario', 'Clave', 'Unidad', 'Entra en'], ...entregadas.map(f => [f.nombre, f.usuario, f.clave, f.combi, location.origin + '/conductor.html'])].map(l => l.map(celda).join(';')).join('\r\n'));
-  if (b.dataset.hazquita) { b.disabled = true; try { await pedir('DELETE', '/admin/carreras/unidades/' + encodeURIComponent(b.dataset.hazquita)); $('hoja').close(); mostrar(); } catch (e) { falla(e.message); } }
+  if (b.dataset.hazquita) { b.disabled = true; try { await pedir('DELETE', '/admin/carreras/unidades/' + encodeURIComponent(b.dataset.hazquita)); const v = flota.find(x => x.vehicleId === b.dataset.hazquita); hecho = { t: `${v.vehicleId} ya no está en la flota.`, parte: 'unidades', deshacer: () => pedir('POST', '/admin/vehicles', { vehicleId: v.vehicleId, label: v.label || undefined, routeId: v.routeId }) }; $('hoja').close(); mostrar(); } catch (e) { falla(e.message); } }
   if (b.dataset.crealista !== undefined && planilla) {
     b.disabled = true; b.textContent = 'Creando…';
     try { const r = await pedir('POST', '/admin/users/importar', { ...planilla, confirmar: true }); planilla = null; entregadas = r.filas.filter(f => f.ok); if (entregadas.length) hojaClaves(); else hojaLista('No se creó ninguna: la flota o la gente cambió mientras mirabas. Súbela otra vez.'); mostrar(); }

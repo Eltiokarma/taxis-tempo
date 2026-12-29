@@ -10,13 +10,13 @@
   "theme_color": "#F7FAFD",
   "icons": [
     {
-      "src": "icon-despacho-192.png",
+      "src": "icon-carreras-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon-despacho-512.png",
+      "src": "icon-carreras-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

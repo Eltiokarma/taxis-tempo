@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#F7FAFD">
 <title>Carreras</title>
 <link rel="manifest" href="manifest-carreras.json">
-<link rel="icon" href="icon-despacho-192.png">
+<link rel="icon" href="icon-carreras-192.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@700;800&display=swap">
 <link rel="stylesheet" href="carreras-comun.css">
@@ -302,12 +302,15 @@ function pintarOtras() {
 // El socket y las respuestas HTTP no llegan en orden: la respuesta de «Mandar»
 // puede venir después del aviso de que ya la dejaron. `rev` sube con cada
 // cambio en el servidor, y lo atrasado se descarta.
-const cerradas = new Set();
+const cerradas = new Map();   // id → con qué `rev` se cerró
 function anotar(c) {
   const tengo = carreras.get(c.id);
-  if (cerradas.has(c.id) || (tengo && c.rev < tengo.rev)) return;
+  if (tengo && c.rev < tengo.rev) return;
+  // Cerrada es cerrada, salvo que alguien deshaga la cancelación: `rev` mayor
+  if (cerradas.has(c.id) && !(c.rev > cerradas.get(c.id))) return;
+  cerradas.delete(c.id);
   if (c.oferta && !plazos.has(c.oferta.ofertaId)) plazos.set(c.oferta.ofertaId, plazo(c.oferta.restanMs, c.oferta.esperaMs));
-  if (c.estado === 'terminada' || c.estado === 'cancelada') { cerradas.add(c.id); carreras.delete(c.id); }
+  if (c.estado === 'terminada' || c.estado === 'cancelada') { cerradas.set(c.id, c.rev); carreras.delete(c.id); }
   else carreras.set(c.id, c);
 }
 function recibirLista(lista, habia = []) {
@@ -320,13 +323,13 @@ function recibirLista(lista, habia = []) {
 const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno', cancelada: 'la tuvo', reasignada: 'la soltó', soltada: 'la devolvió' };
 function recibir(c) {
   const antes = carreras.get(c.id);
-  if (cerradas.has(c.id) || (antes && c.rev < antes.rev)) return;
+  if ((antes && c.rev < antes.rev) || (cerradas.has(c.id) && !(c.rev > cerradas.get(c.id)))) return;
   anotar(c);
   // Volvió a la lista: se oye, porque la operadora puede estar en otra
   if (antes && antes.estado !== 'pendiente' && c.estado === 'pendiente') tono([523, 392]);
   if (c.id === elegida) {
     if (!carreras.has(c.id)) {
-      nota = { tipo: c.sinCliente ? 'ojo' : 'bien', texto: c.estado === 'cancelada' ? 'Carrera cancelada.' : c.sinCliente ? `${c.vehicleId} esperó y el cliente no apareció.` : `${c.vehicleId} terminó la carrera.` };
+      nota = { tipo: c.sinCliente ? 'ojo' : 'bien', deshace: c.estado === 'cancelada' ? c.id : null, texto: c.estado === 'cancelada' ? 'Carrera cancelada.' : c.sinCliente ? `${c.vehicleId} esperó y el cliente no apareció.` : `${c.vehicleId} terminó la carrera.` };
       elegida = null;
     } else if (antes && antes.estado === 'ofrecida' && c.estado === 'pendiente') {
       const ultimo = c.intentos[c.intentos.length - 1];
@@ -346,7 +349,7 @@ function elegir(id) { ver('carreras'); elegida = id; guardandoLugar = false; pun
 // ─── EL PASO DE AHORA ────────────────────────────────────────
 // Se vuelve a escribir sólo cuando cambia de paso o de contenido: si no, cada
 // aviso del servidor le borraría la referencia a medio escribir.
-let pintado = null;
+let pintado = null, notaVista = null;
 function pintar() {
   if (!yo || !mapa) return;
   pintarCliente(); pintarUnidades(); pintarAbiertas();
@@ -355,7 +358,10 @@ function pintar() {
   if (clave === pintado) return;
   pintado = clave;
   const caja = $('paso');
-  const aviso = nota ? `<div class="nota ${nota.tipo}" role="status">${esc(nota.texto)}</div>` : '';
+  // Un aviso nuevo no puede quedar escondido porque la lista estaba bajada
+  if (nota && nota !== notaVista) $('panel').scrollTop = 0;
+  notaVista = nota;
+  const aviso = nota ? `<div class="nota ${nota.tipo}" role="status">${esc(nota.texto)}</div>${nota.deshace ? `<button data-haz="deshacer" data-id="${nota.deshace}" style="width:100%;margin-bottom:16px">Deshacer: volver a la lista</button>` : ''}` : '';
   if (!c && !punto) {
     caja.innerHTML = `${aviso}<h2 class="titular">Toca en el mapa dónde está el cliente</h2>
       <p>Después le hablas al ${esc(modalidad.conductor)} y le mandas la carrera.</p>
@@ -546,10 +552,10 @@ $('panel').addEventListener('click', (ev) => {
   switch (b.dataset.haz) {
     case 'nueva': elegida = null; paraEn = ''; guardandoLugar = false; punto = null; nota = null; vozSinSubir = null; borrador = ''; pintar(); break;
     case 'cancelar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {})).carrera); }); break;
+    case 'deshacer': hacer(b, async () => { const r = (await pedir('POST', `/admin/carreras/${b.dataset.id}/deshacer`, {})).carrera; anotar(r); elegir(r.id); nota = { tipo: 'bien', texto: 'Volvió a la lista. Mándala de nuevo.' }; }); break;
     // Hablar de nuevo es otra carrera en el mismo lugar: la voz no se edita
     case 'regrabar': if (c) hacer(b, async () => {
-      await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {});
-      cerradas.add(c.id); carreras.delete(c.id); elegida = null; cercanos = null; nota = null;
+      anotar((await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {})).carrera); elegida = null; cercanos = null; nota = null;
       punto = { lat: c.lat, lng: c.lng }; borrador = c.referencia || '';
     }); break;
     case 'frenar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/sola`, { sola: false })).carrera); }); break;
