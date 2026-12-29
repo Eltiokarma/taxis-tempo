@@ -25,7 +25,17 @@
   .vivo::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: currentColor; margin-right: 6px; }
   .vivo.cortado::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
   .centro { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
-  .centro svg.gran, #t-dibujo svg { width: min(22vw, 11vh); height: auto; }
+  /* El letrero de techo: encendido es LIBRE, apagado es que no te llegan
+     carreras, y con el borde cortado es que todavía no se sabe. Se lee por la
+     palabra y por el relleno, no sólo por el color. */
+  .letrero { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; }
+  .letrero .caja { width: 100%; padding: 14px 8px 18px; border-radius: 26px 26px 14px 14px; border: 4px solid currentColor; display: grid; gap: 4px; }
+  .letrero small { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .letrero h1 { white-space: nowrap; }
+  .letrero svg { width: min(74%, 34vh); height: auto; }
+  .letrero.duda .caja { border-style: dashed; }
+  .letrero.prendido .caja { background: var(--libreTinta); border-color: var(--libreTinta); color: var(--libreFondo); box-shadow: 0 0 0 7px rgb(255 255 255 / .16), 0 0 56px 6px rgb(255 255 255 / .4); }
+  :root[data-tema=noche] .letrero.prendido .caja { box-shadow: 0 0 0 7px rgb(125 240 106 / .14), 0 0 56px 4px rgb(125 240 106 / .3); }
   .grande { font-size: clamp(44px, 17vw, 120px); line-height: .95; margin: 0; }
   .sub { font-size: 20px; line-height: 1.35; margin: 0; max-width: 26ch; text-wrap: balance; }
   .boton { width: 100%; min-height: 88px; border-radius: 22px; font-size: 26px; line-height: 1.1; flex: none; }
@@ -43,6 +53,7 @@
   #turno { background: var(--quietoFondo); color: var(--quietoTinta); }
   #turno.libre { background: var(--libreFondo); color: var(--libreTinta); }
   #turno.ocupado { background: var(--ocupadoFondo); color: var(--ocupadoTinta); }
+  .grande[data-largo=medio] { font-size: clamp(40px, 13vw, 96px); } .grande[data-largo=largo] { font-size: clamp(30px, 11vw, 80px); }
   #turno .boton { background: var(--surface); color: var(--fg); }
 
   /* La carrera que llega: la hoja sigue al dedo y deja ver qué va a pasar */
@@ -71,10 +82,14 @@
   /* La carrera, de punta a punta: el botón grande es siempre el paso que sigue */
   #tomada { padding: 0; background: var(--surface); }
   #tomada #mapa { flex: 1; min-height: 90px; z-index: 0; }
-  #sobre { position: absolute; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
-  #sobre > * { pointer-events: auto; }
-  #sobre .lejos { background: var(--surface); color: var(--fg); border-radius: 14px; padding: 8px 12px; font-weight: 700; border: 1px solid var(--line); margin-right: auto; font-size: 16px; }
-  #sobre .redondo { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+  #plano { padding: 0; } #m-plano { flex: 1; min-height: 0; z-index: 0; }
+  #mover { position: absolute; z-index: 1; left: 50%; bottom: 40px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; min-height: 56px; padding: 0 22px; border-radius: 28px; font-size: 17px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+  #mover:not(:disabled):active { transform: translate(-50%, 1px); } #mover svg { width: 24px; height: 24px; }
+  #mover[aria-pressed=true] { background: var(--acento); color: var(--sobrePin); border-color: var(--acento); }
+  .sobre { position: absolute; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
+  .sobre > * { pointer-events: auto; }
+  .sobre .lejos { background: var(--surface); color: var(--fg); border-radius: 14px; padding: 8px 12px; font-weight: 700; border: 1px solid var(--line); margin-right: auto; font-size: 16px; }
+  .sobre .redondo { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
   #tomada .pie { flex: none; display: grid; gap: 10px; padding: 12px 16px; }
   .pasos { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; text-align: center; font-size: 14px; font-weight: 700; color: var(--dim); }
   .pasos li { position: relative; padding-top: 26px; line-height: 1.2; }
@@ -105,7 +120,7 @@
   .hecha b { font-size: 20px; } .hecha small { grid-column: 2; font-size: 15px; color: var(--fg2); }
   .hecha span { font-weight: 700; overflow-wrap: anywhere; }
 
-  /* Abajo, siempre en el mismo sitio, el SOS y las tres pantallas. Lo que hay
+  /* Abajo, siempre en el mismo sitio, el SOS y las cuatro pantallas. Lo que hay
      que ver ya entra por arriba, bajo la cabecera: si entrara por abajo empujaría
      el botón grande justo cuando el dedo va hacia él. */
   #franjas { position: absolute; z-index: 4; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 10px; right: 10px; display: grid; gap: 6px; }
@@ -120,7 +135,7 @@
   #sos b { position: absolute; left: 0; top: 0; bottom: 0; width: 74px; border-radius: 17px; background: var(--sos); color: var(--sobrePin); display: grid; place-items: center; font-size: 19px; }
   #sos.suelta b { transition: transform .2s cubic-bezier(0,0,.2,1); }
   #sos span { position: absolute; left: 90px; right: 10px; top: 0; bottom: 0; display: flex; align-items: center; font-weight: 700; color: var(--fg2); font-size: 16px; }
-  #nav { display: grid; grid-template-columns: repeat(3, 1fr); }
+  #nav { display: grid; grid-template-columns: repeat(4, 1fr); }
   #nav button { position: relative; background: transparent; border-radius: 0; min-height: 60px; padding: 4px; font-size: 14px; color: var(--fg2); display: grid; justify-items: center; align-content: center; gap: 2px; }
   #nav svg { width: 24px; height: 24px; }
   #nav button[aria-current=true] { color: var(--acento); box-shadow: inset 0 3px 0 var(--acento); }
@@ -132,7 +147,7 @@
   .ayuda dt { font-weight: 800; margin-top: 14px; } .ayuda dd { margin: 2px 0 0; color: var(--fg2); }
 
   @media (max-height: 620px) { .boton { min-height: 68px; } .fila > * { min-height: 50px; } #tomada .boton { min-height: 60px; } .riel div { min-height: 84px; } .riel i { width: 68px; height: 68px; margin: -34px; }
-    #hoja .grande { font-size: 56px; } .grande { font-size: clamp(40px, 13vw, 72px); } .centro { gap: 6px; } #sos { height: 52px; margin: 6px 16px; } #nav button { min-height: 52px; } #t-dibujo { display: none !important; } }
+    #hoja .grande { font-size: 56px; } .grande { font-size: clamp(40px, 13vw, 72px); } .centro { gap: 6px; } #sos { height: 52px; margin: 6px 16px; } #nav button { min-height: 52px; } .letrero svg { display: none; } .letrero .caja { padding: 6px 8px 8px; } .grande[data-largo=medio] { font-size: clamp(36px, 11vw, 64px); } .grande[data-largo=largo] { font-size: clamp(28px, 9vw, 56px); } }
   @media (min-width: 700px) { #turno .fila, #turno .boton, #puerta .boton, #puerta .fila, #tomada .pie, #sos, #nav { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; } .franja { justify-content: center; } .franja span { flex: 0 1 auto; } }
 </style>
 </head>
@@ -145,8 +160,7 @@
     <button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
   <div class="centro">
     <div id="p-aviso" class="aviso" role="alert" hidden></div>
-    <p class="sub">Tu unidad</p>
-    <h1 class="grande titular" id="p-unidad"></h1>
+    <div class="letrero"><div class="caja"><small>Tu unidad</small><h1 class="grande titular" id="p-unidad"></h1></div><span data-techo style="display:contents"></span></div>
     <ul class="revisar" id="p-revisar"></ul>
     <p id="p-practica" class="sub" style="font-size:16px" hidden>Es una demo: apareces en Juliaca, estés donde estés.</p>
   </div>
@@ -159,8 +173,7 @@
     <button class="redondo" data-tema aria-label="Cambiar entre día, noche y automática"></button><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
   <div class="centro" role="status">
     <div class="aviso" id="t-aviso" hidden></div>
-    <span id="t-dibujo" style="display:contents"></span>
-    <h1 class="grande titular" id="t-titulo"></h1>
+    <div class="letrero" id="t-letrero"><div class="caja"><h1 class="grande titular" id="t-titulo"></h1></div><span data-techo style="display:contents"></span></div>
     <p class="sub" id="t-sub"></p>
   </div>
   <button class="boton titular" id="cambiar"></button>
@@ -169,7 +182,7 @@
 
 <main id="tomada" class="pantalla" hidden>
   <div id="mapa"></div>
-  <div id="sobre"><span class="lejos" id="c-lejos" hidden></span><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia" style="margin-left:auto"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
+  <div class="sobre"><span class="lejos" id="c-lejos" hidden></span><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia" style="margin-left:auto"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
   <div class="pie">
     <ol class="pasos" id="c-pasos" aria-label="Los pasos de la carrera"></ol>
     <div class="aviso" id="c-aviso" role="status" hidden></div>
@@ -178,6 +191,12 @@
     <button class="boton titular" id="avanzar"></button>
     <div class="fila"><button id="c-volver">Volver un paso</button><button id="c-problema"></button></div>
   </div>
+</main>
+
+<main id="plano" class="pantalla" hidden>
+  <div id="m-plano"></div>
+  <div class="sobre"><span class="lejos" id="pl-dice" role="status"></span><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button></div>
+  <button id="mover" aria-pressed="false"></button>
 </main>
 
 <main id="chat" class="pantalla" hidden>
@@ -198,7 +217,7 @@
 
 <div id="abajo" hidden>
   <div id="sos" role="slider" tabindex="0" aria-label="SOS. Desliza hasta el final, o presiona cinco veces la flecha derecha." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Desliza para pedir ayuda →</span><b class="titular">SOS</b></div>
-  <nav id="nav" hidden><button data-tab="turno"></button><button data-tab="chat"></button><button data-tab="hoy"></button></nav>
+  <nav id="nav" hidden><button data-tab="turno"></button><button data-tab="mapa"></button><button data-tab="chat"></button><button data-tab="hoy"></button></nav>
 </div>
 
 <main id="oferta" class="pantalla" tabindex="-1" aria-label="Carrera nueva. Flecha derecha la toma, flecha izquierda la deja." hidden>
@@ -229,7 +248,7 @@
 // La pantalla del conductor. Mira de reojo y con sol, así que no lee: escucha
 // la voz de la central y desliza. Una regla por encima de todas: acá no se
 // dice «es tuya» hasta que el servidor lo confirmó.
-const { tema, apretarParaHablar, mensaje, globo, hora, telefonos, logo, SOS_TIPOS, esc, api, sesion, ingreso, DIBUJO, VEHICULOS, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo } = window.Carreras;
+const { tema, apretarParaHablar, mensaje, globo, hora, telefonos, logo, SOS_TIPOS, esc, api, sesion, ingreso, DIBUJO, VEHICULOS, TECHOS, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo } = window.Carreras;
 const RT = window.RealtimeClient;
 const $ = (id) => document.getElementById(id);
 // Propia, y no la de Prototipo.html: en el mismo teléfono puede haber otra
@@ -260,7 +279,7 @@ let nota = null, notaReloj = null;
 let ocupadoPidiendo = false;
 let miPosicion = null;
 let empezo = 0;
-let tab = 'turno';        // turno | chat | hoy: lo que se mira con el turno andando
+let tab = 'turno';        // turno | mapa | chat | hoy: lo que se mira con el turno andando
 let marca = null;         // la empresa: nombre, logo, teléfono de la central
 // Lo que elige cada uno, en este teléfono
 const gustos = { vibra: false, voz: true, ...(() => { try { return JSON.parse(localStorage.getItem('r14_conductor_gustos') || '{}'); } catch { return {}; } })() };
@@ -297,7 +316,7 @@ function anunciar(texto, ms = 7000) {
 
 // ─── ENTRAR, EMPEZAR, TERMINAR ───────────────────────────────
 function ver(cual) {
-  for (const id of ['ingreso', 'puerta', 'turno', 'oferta', 'tomada', 'chat', 'hoy']) $(id).hidden = id !== cual;
+  for (const id of ['ingreso', 'puerta', 'turno', 'oferta', 'tomada', 'plano', 'chat', 'hoy']) $(id).hidden = id !== cual;
   $('abajo').hidden = cual === 'ingreso' || cual === 'oferta';
   $('nav').hidden = cual === 'puerta'; $('franjas').hidden = $('abajo').hidden;
   $('sos').hidden = cual === 'chat';      // ahí manda el teclado; el teléfono sigue arriba
@@ -314,6 +333,7 @@ function mostrarIngreso(aviso) {
 function abrir(d) {
   yo = d; modalidad = d.modalidad; unidad = d.vehicleId || d.unitId;
   { const i = document.querySelector('[data-tab=turno] svg'); if (i && VEHICULOS[modalidad?.icono]) i.outerHTML = VEHICULOS[modalidad.icono]; }
+  for (const t of document.querySelectorAll('[data-techo]')) t.innerHTML = TECHOS[modalidad?.icono] || TECHOS.auto;
   marca = d.marca || { nombre: d.companyName, central: d.central, serenazgo: d.serenazgo };
   mostrarPuerta();
   // El teléfono de la central queda guardado: hace falta justo cuando no hay datos
@@ -332,7 +352,7 @@ function mostrarPuerta(aviso) {
   cerrarTurnoLocal();
   ver('puerta');
   $('p-nombre').textContent = yo.driverName || yo.name || '';
-  $('p-unidad').textContent = unidad;
+  letra('p-unidad', unidad);
   $('p-aviso').textContent = aviso || ''; $('p-aviso').hidden = !aviso;
   pintarMarca(); revisar();
 }
@@ -353,7 +373,7 @@ $('empezar').addEventListener('click', () => {
     const u = s.units.find(x => x.unitId === unidad);
     if (!u) return;
     // Quién me ve lo sabe el servidor, no el teléfono
-    if (u.lat != null) { miPosicion = u; pintarMapa(); }
+    if (u.lat != null) { miPosicion = u; pintarMapa(); pintarPlano(); }
     const antes = gpsMal;
     if (u.sinSenal) gpsMal = 'sin señal'; else if (u.lat != null) gpsMal = null;
     if (antes !== gpsMal) pintar();
@@ -393,7 +413,7 @@ $('terminar-turno').addEventListener('click', () => {
 // esa respuesta ya es vieja y se pide otra.
 let movida = 0, sincronizando = false, otraVez = false, sinMando = 0, reintento = null;
 async function traerUnidad() {
-  try { const r = await api('GET', '/mi-carrera', yo.token); unidad = r.vehicleId; yo.vehicleId = unidad; guardada.guardar(yo); $('p-unidad').textContent = unidad; }
+  try { const r = await api('GET', '/mi-carrera', yo.token); unidad = r.vehicleId; yo.vehicleId = unidad; guardada.guardar(yo); letra('p-unidad', unidad); }
   catch (e) { if (e.status === 401 || e.status === 404) sesionTerminada(); }
 }
 async function sincronizar() {
@@ -598,10 +618,10 @@ $('ausente').addEventListener('click', async () => {
   ocupadoPidiendo = true; pintar(); await dormir(500); ocupadoPidiendo = false; movida++; sincronizar();
 });
 
-// ─── LAS TRES PANTALLAS ──────────────────────────────────────
-function abrirTab(t) { tab = t; if (t === 'hoy') traerHoy(); if (t === 'chat') { franjas.delete('msg'); pintarFranjas(); } pintar(); if (t === 'chat') pintarChat(true); }
+// ─── LAS PANTALLAS ──────────────────────────────────────
+function abrirTab(t) { if (t !== tab) soltarPlano(false); tab = t; if (t === 'hoy') traerHoy(); if (t === 'chat') { franjas.delete('msg'); pintarFranjas(); } pintar(); if (t === 'chat') pintarChat(true); }
 for (const b of document.querySelectorAll('[data-tab]')) {
-  b.innerHTML = { turno: VEHICULOS.auto, chat: DIBUJO.globo, hoy: DIBUJO.lista }[b.dataset.tab] + '<span></span>';
+  b.innerHTML = { turno: VEHICULOS.auto, mapa: DIBUJO.mapa, chat: DIBUJO.globo, hoy: DIBUJO.lista }[b.dataset.tab] + '<span></span>';
   b.addEventListener('click', () => abrirTab(b.dataset.tab));
 }
 let deHoy = null;
@@ -801,6 +821,8 @@ const AYUDA = [
   ['Libre y ocupado', 'Libre: la central te ve y te puede mandar una carrera. Ocupado: subiste a alguien en la calle y no te llegan.'],
   ['Cuando suena una carrera', 'Desliza a la derecha para tomarla o a la izquierda para dejarla. Tiene que pasar la mitad de la pantalla.'],
   ['Durante la carrera', 'El botón grande siempre es el paso que sigue: ya llegué, cliente a bordo, terminé. Si te adelantaste, «Volver un paso».'],
+  ['El letrero', 'Encendido: estás libre. Apagado: no te llegan carreras. Con el borde cortado: todavía no se sabe.'],
+  ['El mapa', 'Está quieto y te sigue, para que un roce no lo mueva. Toca «Toca para mover el mapa» si quieres mirar otra parte.'],
   ['Ausente', 'Para comer o cargar combustible. La central te sigue viendo en el mapa, pero no te manda carreras.'],
   ['Sin señal', 'La pantalla lo dice y se conecta sola. Una carrera que ya tomaste sigue siendo tuya.'],
   ['SOS', 'Desliza el cuadrado rojo hasta el final. Si no dice «Alerta enviada», no salió: llama.'],
@@ -818,8 +840,9 @@ pintarTema();
 $('probar').addEventListener('click', () => { habilitarSonido(); vibrar([200, 100, 200]); tono([880, 1175, 880, 1175]); setTimeout(() => leerEnVoz('Así suena la central'), 1000); });
 
 // ─── LO QUE SE VE ────────────────────────────────────────────
-const TILDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
 function texto(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
+// Una palabra del letrero, tan grande como entre en una línea
+function letra(id, t) { texto(id, t); const n = String(t).length; $(id).dataset.largo = n < 6 ? 'corto' : n < 9 ? 'medio' : 'largo'; }
 function pintar() {
   if (!enTurno) return;
   if (oferta && !oferta.enviando) {
@@ -830,6 +853,7 @@ function pintar() {
     return;
   }
   pintarNav();
+  if (tab === 'mapa') { ver('plano'); pintarPlano(); return; }
   if (tab !== 'turno') { ver(tab); return; }
   if (carrera) {
     ver('tomada');
@@ -855,18 +879,17 @@ function pintar() {
   const libre = servidor && servidor.libre;
   // Lo que no se sabe no se afirma, y menos en la palabra grande
   const v = oferta ? { t: 'Avisando…', s: sinRed() ? 'Sin red. Seguimos intentando.' : oferta.enviando === 'toma' ? 'Todavía no es tuya.' : 'Le decimos a la central que la dejas.' }
-    : enDuda ? { t: 'Sin red', s: 'No sabemos si la carrera quedó tuya. No vayas todavía: te lo decimos aquí apenas vuelva la señal.', d: DIBUJO.duda }
+    : enDuda ? { t: 'Sin red', s: 'No sabemos si la carrera quedó tuya. No vayas todavía: te lo decimos aquí apenas vuelva la señal.' }
     : !servidor && !desconectado() && performance.now() - empezo < 4000 ? { t: 'Espera…', s: 'Avisando a la central que empezaste.' }
-    : sinRed() ? { t: 'Sin red', s: 'No te pueden llegar carreras. Se conecta solo apenas haya señal.', d: DIBUJO.duda }
+    : sinRed() ? { t: 'Sin red', s: 'No te pueden llegar carreras. Se conecta solo apenas haya señal.' }
     : !servidor ? { t: 'Espera…', s: 'Avisando a la central que empezaste.' }
-    : gpsMal && libre && !servidor.ausente ? { t: 'Sin GPS', s: 'La central no te ve en el mapa. Prende la ubicación del teléfono y da permiso.', d: DIBUJO.duda, boton: true }
-    : servidor.ausente ? { t: 'AUSENTE', s: 'La central te ve, pero no te manda carreras.', d: DIBUJO.pausa, volver: true }
-    : libre ? { t: 'LIBRE', s: 'La central te ve. Espera la voz.', d: TILDE, clase: 'libre', boton: true }
-    : { t: 'OCUPADO', s: 'No te llegan carreras.', d: DIBUJO.persona, clase: 'ocupado', boton: true };
+    : gpsMal && libre && !servidor.ausente ? { t: 'Sin GPS', s: 'La central no te ve en el mapa. Prende la ubicación del teléfono y da permiso.', boton: true }
+    : servidor.ausente ? { t: 'AUSENTE', s: 'La central te ve, pero no te manda carreras.', letrero: 'apagado', volver: true }
+    : libre ? { t: 'LIBRE', s: 'La central te ve. Espera la voz.', letrero: 'prendido', clase: 'libre', boton: true }
+    : { t: 'OCUPADO', s: 'No te llegan carreras.', letrero: 'apagado', clase: 'ocupado', boton: true };
   $('turno').className = 'pantalla ' + (v.clase || '');
-  if ($('t-dibujo').hecho !== v.d) { $('t-dibujo').innerHTML = v.d || ''; $('t-dibujo').hecho = v.d; }
-  texto('t-titulo', v.t); texto('t-sub', v.s);
-  $('t-titulo').style.fontSize = v.t.length > 6 ? 'clamp(40px, 13.5vw, 100px)' : '';
+  $('t-letrero').className = 'letrero ' + (v.letrero || 'duda');
+  letra('t-titulo', v.t); texto('t-sub', v.s);
   texto('t-aviso', nota || ''); $('t-aviso').hidden = !nota;
   $('cambiar').hidden = !v.boton && !v.volver; $('cambiar').disabled = ocupadoPidiendo;
   texto('cambiar', ocupadoPidiendo ? 'Avisando…' : v.volver ? 'Volver al turno' : libre ? 'Estoy ocupado' : 'Estoy libre');
@@ -878,11 +901,44 @@ function pintarNav() {
   for (const b of document.querySelectorAll('[data-tab]')) {
     const t = b.dataset.tab, r = b.querySelector('span');
     b.setAttribute('aria-current', t === tab);
-    const dice = t === 'turno' ? (carrera ? 'Tu carrera' : 'Turno') : t === 'chat' ? 'La central' : deHoy && deHoy.terminadas ? `Hoy · ${deHoy.terminadas}` : 'Hoy';
+    const dice = t === 'turno' ? (carrera ? 'Tu carrera' : 'Turno') : t === 'mapa' ? 'Mapa' : t === 'chat' ? 'La central' : deHoy && deHoy.terminadas ? `Hoy · ${deHoy.terminadas}` : 'Hoy';
     if (r.textContent !== dice) r.textContent = dice;
     let e = b.querySelector('em');
     if (t === 'chat' && n) { if (!e) { e = document.createElement('em'); b.append(e); } e.textContent = n > 9 ? '9+' : n; e.setAttribute('aria-label', n + ' sin leer'); } else if (e) e.remove();
   }
+}
+
+// ─── EL MAPA ENTERO ──────────────────────────────────────────
+// Con el teléfono en el soporte, un roce no puede llevarse el mapa a otro
+// barrio: arranca quieto y siguiéndote, y se mueve recién cuando lo pides.
+const MANOS = ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'];
+const QUIETO = Object.fromEntries(MANOS.map(m => [m, false]));
+let plano = null, suelto = false, planoYo = null, planoCliente = null, planoDe = null;
+function soltarPlano(si) {
+  suelto = si;
+  if (plano) for (const m of MANOS) if (plano[m]) plano[m][si ? 'enable' : 'disable']();
+  $('mover').setAttribute('aria-pressed', si);
+  $('mover').innerHTML = si ? DIBUJO.ir + 'Volver a mí' : DIBUJO.candado + 'Toca para mover el mapa';
+}
+soltarPlano(false);
+$('mover').addEventListener('click', () => { soltarPlano(!suelto); if (!suelto) { planoDe = null; pintarPlano(); } });
+function pintarPlano() {
+  if ($('plano').hidden) return;
+  if (!plano) { plano = crearMapa($('m-plano'), { zoomSnap: .5, ...QUIETO }); soltarPlano(suelto); }
+  if (plano.altoDe !== $('m-plano').clientHeight) { plano.altoDe = $('m-plano').clientHeight; plano.invalidateSize({ animate: false }); }
+  if (planoCliente && (!carrera || planoCliente.de !== carrera.carreraId || pasoDe(carrera) === 2)) { planoCliente.remove(); planoCliente = null; }
+  if (carrera && !planoCliente && pasoDe(carrera) < 2) { planoCliente = marcaCliente(carrera).addTo(plano); planoCliente.de = carrera.carreraId; }
+  if (miPosicion) {
+    const donde = [miPosicion.lat, miPosicion.lng];
+    if (!planoYo) { planoYo = marcaUnidad(donde, fichaUnidad('libre', 'Tú', modalidad, 'yo')).addTo(plano); planoYo.setZIndexOffset(1500); } else planoYo.setLatLng(donde);
+    const de = planoCliente ? 'c' + planoCliente.de : 'yo';
+    if (planoDe !== de) {
+      if (planoCliente) plano.fitBounds([donde, planoCliente.getLatLng()], { paddingTopLeft: [56, 90], paddingBottomRight: [56, 120], maxZoom: 17, animate: false });
+      else plano.setView(donde, 16, { animate: false });
+      planoDe = de;
+    } else if (!suelto && !planoCliente) plano.panTo(donde, { animate: false });
+  }
+  texto('pl-dice', sinRed() ? 'Sin señal: el mapa quedó como estaba' : !miPosicion || gpsMal ? 'Buscando dónde estás…' : planoCliente ? `El cliente, a ${distancia(planoCliente.getLatLng().distanceTo([miPosicion.lat, miPosicion.lng]))} en línea recta` : 'La central te ve aquí');
 }
 
 let mapa = null, mCliente = null, mYo = null, mapaDe = null;
@@ -890,7 +946,7 @@ function pintarMapa() {
   if (!carrera || $('tomada').hidden) return;
   const lejos = miPosicion && pasoDe(carrera) === 0 ? L.latLng(carrera.lat, carrera.lng).distanceTo([miPosicion.lat, miPosicion.lng]) : null;
   texto('c-lejos', lejos == null ? '' : lejos < 60 ? 'Ya estás ahí' : `A ${distancia(lejos)} en línea recta`); $('c-lejos').hidden = lejos == null;
-  if (!mapa) mapa = crearMapa($('mapa'), { zoomSnap: .5 });
+  if (!mapa) mapa = crearMapa($('mapa'), { zoomSnap: .5, ...QUIETO });   // el que se mueve está en su pestaña
   const alto = $('mapa').clientHeight, cambio = alto !== mapa.altoDe;   // al avanzar un paso, el mapa crece
   if (cambio) { mapa.altoDe = alto; mapa.invalidateSize({ animate: false }); }
   if (mapaDe !== carrera.carreraId || cambio) {

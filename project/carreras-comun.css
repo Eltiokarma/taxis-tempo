@@ -114,6 +114,7 @@ dialog.hoja p { margin: 0 0 12px; color: var(--fg2); }
 .uni.ocupada  { border-radius: 3px;  background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .uni.ausente  { border-radius: 3px;  border-style: dashed; border-color: var(--ambarTinta2); color: var(--ambarTinta2); }
 .uni.sinsenal { border-radius: 15px; border-style: dotted; border-color: var(--pinGris); color: var(--dim); }
+.uni.yo { background: var(--acento); box-shadow: 0 0 0 2px var(--acento); }
 .uni.suena { outline: 4px solid var(--acento); outline-offset: 3px; animation: suena 1s ease-in-out infinite; }
 @keyframes suena { 50% { outline-color: transparent; } }
 .marca-unidad { width: 0 !important; height: 0 !important; }

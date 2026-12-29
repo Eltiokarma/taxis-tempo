@@ -146,6 +146,7 @@ async function empresa(id, tipo, letra, cuantas) {
     await foto(c, sello + '-conductor-1-puerta');
     await c.click('#empezar');
     ok(T('empezar turno: LIBRE a pantalla completa'), await seLee(c, '#t-titulo', /^LIBRE$/));
+    ok(T('el letrero de techo está encendido'), /prendido/.test(await c.getAttribute('#t-letrero', 'class')));
     await foto(c, sello + '-conductor-2-libre');
 
     // ── la central ve quién está ──
@@ -329,6 +330,19 @@ async function empresa(id, tipo, letra, cuantas) {
     await foto(k, sello + '-central-12-noche');
     if (anchoCentral < 900) await k.click('#nav [data-ver=carreras]');
     await k.click('.abierta'); await k.click('[data-haz=cancelar]'); await hasta(async () => !await k.locator('.abierta').count());
+    await c.click('[data-tab=mapa]');
+    {
+      const donde = () => c.evaluate(() => { const p = plano.getCenter(); return [p.lat, p.lng].map(n => n.toFixed(4)).join(); });
+      const arrastrar = async () => { const b = await c.locator('#m-plano').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height * .4; await c.mouse.move(x, y); await c.mouse.down(); await c.mouse.move(x - 110, y + 40, { steps: 6 }); await c.mouse.up(); await sleep(400); };
+      ok(T('el mapa entero, con él y sin las unidades de los demás'), await hasta(() => c.evaluate(() => !!document.querySelector('#m-plano .uni.yo') && document.querySelectorAll('#m-plano .uni').length === 1)) && await seLee(c, '#pl-dice', /La central te ve/), await c.innerText('#plano'));
+      const antes = await donde(); await arrastrar();
+      ok(T('un roce no mueve el mapa'), await donde() === antes);
+      await foto(c, sello + '-conductor-16-mapa');
+      await c.click('#mover'); await arrastrar();
+      ok(T('se mueve cuando lo pide'), await donde() !== antes && /Volver a mí/.test(await c.innerText('#mover')));
+      await c.click('#mover');
+      ok(T('y vuelve a él, quieto'), await hasta(async () => await donde() === antes) && /Toca para mover/.test(await c.innerText('#mover')), [antes, await donde()]);
+    }
     await c.click('[data-tab=hoy]');
     ok(T('sus carreras de hoy: la que hizo y las que no'), await seLee(c, '#hoy', /Hoy hiciste 1 carrera[\s\S]*Portón verde/), await c.innerText('#hoy'));
     await foto(c, sello + '-conductor-12-hoy'); await c.click('[data-tab=turno]');
@@ -341,6 +355,7 @@ async function empresa(id, tipo, letra, cuantas) {
     // ── ocupado, y sin red en la pantalla grande ──
     await sleep(300); await c.click('#cambiar');
     ok(T('un toque: OCUPADO'), await seLee(c, '#t-titulo', /^OCUPADO$/));
+    ok(T('y el letrero se apaga'), /apagado/.test(await c.getAttribute('#t-letrero', 'class')));
     ok(T('y la central lo ve ocupado'), await hasta(async () => (await vistos())[A].clase === 'ocupada'));
     await foto(c, sello + '-conductor-5-ocupado');
     await c.click('#cambiar'); await seLee(c, '#t-titulo', /^LIBRE$/);

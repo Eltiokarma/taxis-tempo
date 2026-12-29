@@ -101,7 +101,16 @@
     auto: trazo('<path d="M3 16v-3l2-1 2-5h9l3 5 2 1v3h-2M9 16h6M3 16h2"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>'),
     mototaxi: trazo('<path d="M8 17V6h9q3 4 3 9M8 6 4 13M4 15l0-2h4M8 12h12"/><circle cx="4.5" cy="17.5" r="2"/><circle cx="18" cy="17.5" r="2"/><path d="M8 17h8"/>'),
   };
+  // Lo que se ve del vehículo debajo del letrero de techo del conductor
+  const techo = (d) => `<svg viewBox="0 0 300 70" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M116 0v12M184 0v12"/>${d}</svg>`;
+  const TECHOS = {
+    auto: techo('<path d="M14 67Q58 14 108 12h84q50 2 94 55M52 67q32-38 66-38h64q34 0 66 38"/>'),
+    mototaxi: techo('<path d="M30 40q4-28 38-28h164q34 0 38 28zM30 40q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0M48 52v15M252 52v15"/>'),
+  };
   const DIBUJO = {
+    mapa: trazo('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),
+    candado: trazo('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    abierto: trazo('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.500-2"/>'),
     persona: trazo('<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21q0-8 8-8t8 8z" fill="currentColor"/>'),
     pausa: trazo('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),
     duda: trazo('<path d="M8 9q0-4 4-4t4 4q0 3-4 4v2M12 19v.2" stroke-width="2.8"/>'),
@@ -263,5 +272,5 @@
   // Abre rápido y sin red. Si falla, la página anda igual.
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js').catch(() => {}));
 
-  window.Carreras = { tema, grabando, apretarParaHablar, mensaje, globo, hora, hace, telefonos, logo, SOS_TIPOS, api, sesion, ingreso, VEHICULOS, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo };
+  window.Carreras = { tema, grabando, apretarParaHablar, mensaje, globo, hora, hace, telefonos, logo, SOS_TIPOS, api, sesion, ingreso, VEHICULOS, TECHOS, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo };
 })();
