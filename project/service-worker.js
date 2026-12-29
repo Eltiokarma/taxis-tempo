@@ -6,7 +6,7 @@
 // Tres cachés separadas a propósito: al publicar una versión nueva se
 // renueva la de la app, pero los tiles y las librerías se conservan
 // (no cambian y volver a bajarlos costaría datos del chofer).
-const CACHE_NAME = 'coop-r14-v143';       // app: HTML, JS propio, iconos
+const CACHE_NAME = 'coop-r14-v144';       // app: HTML, JS propio, iconos
 // tiles-v2: las tiles ahora vienen de Geoapify — las de CARTO guardadas con
 // la v1 tienen URLs que ya nadie pide y solo ocupan los ~15 MB del tope.
 // tiles-v3: la v2 guardaba respuestas OPACAS, que no dejan ver si fueron un
@@ -23,6 +23,10 @@ const FILES_TO_CACHE = [
   '/Prototipo.html',
   '/despacho.html',
   '/gerencia.html',
+  '/carreras.html',
+  '/conductor.html',
+  '/carreras-comun.js',
+  '/carreras-comun.css',
   '/realtime.js',
   '/manifest.json',
 ];
@@ -84,7 +88,7 @@ const ES_LIB  = /unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|\/vendor\
 // No cuesta datos: son ~100 KB y el navegador revalida con ETag, así que si
 // no cambió nada la respuesta es un 304 de ~1 KB. Los tiles y las librerías
 // siguen siendo caché-primero — ahí está el ahorro de verdad.
-const ES_APP_PROPIA = /\.html$|\/realtime\.js$|\/manifest[^/]*\.json$/;
+const ES_APP_PROPIA = /\.html$|\/realtime\.js$|\/carreras-comun\.(js|css)$|\/manifest[^/]*\.json$/;
 
 // Cuánto se espera a la red antes de servir la copia guardada. En una zona
 // sin señal la app tiene que abrir igual, no quedarse en blanco.

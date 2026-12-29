@@ -1,0 +1,58 @@
+/* Lo común de las dos pantallas del modo despacho: carreras.html (la central)
+   y conductor.html. Los colores son una copia del tema día de despacho.html;
+   la suite `carreras-ui` falla si alguno se separa. */
+:root {
+  --bg: #F7FAFD; --surface: #FFFFFF; --line: #C3D4E4; --divider: #E1E9F2; --hueco: #EDF2F8;
+  --fg: #0B2239; --fg2: #2A4864; --dim: #41627F; --acento: #1668C4; --boton: #E3EDF7;
+  --verdeTinta: #0B6B33; --verdeFondo: #E9F7EF; --verdeBorde: #BEE3CD;
+  --ambarTinta2: #6B4A00; --ambarFondo: #FDF6E4; --ambarBorde: #E4C88A;
+  --rojoTinta: #5C0010; --rojoFondo: #FCEBEE; --rojoBorde: #E6BFC6;
+  --azulTinta: #0A2E52; --azulFondo: #E7F0FB; --azulBorde: #C9DDF4;
+  --pinGris: #5A7591; --sobrePin: #FFFFFF;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; border-radius: 14px; padding: 0 18px; min-height: 48px;
+  background: var(--boton); font-weight: 700; touch-action: manipulation; }
+button:disabled { opacity: .55; cursor: default; }
+button:not(:disabled):active { transform: translateY(1px); }
+button.primario { background: var(--acento); color: #FFFFFF; }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: #FFFFFF; }
+.titular { font-family: "Archivo Black", system-ui, sans-serif; font-weight: 400; }
+.dato { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+/* La puerta, igual en las dos */
+.ingreso { min-height: 100%; display: grid; place-items: center; padding: 20px; }
+.ingreso form { width: 100%; max-width: 380px; display: grid; gap: 14px; }
+.ingreso h1 { font-size: 26px; line-height: 1.15; margin: 0 0 6px; }
+.ingreso label { display: grid; gap: 6px; font-weight: 600; color: var(--fg2); }
+.ingreso .error { color: var(--rojoTinta); background: var(--rojoFondo); border: 1px solid var(--rojoBorde);
+  border-radius: 12px; padding: 10px 14px; }
+
+/* ─── La unidad en el mapa. Cuatro estados que se distinguen SIN color: por la
+   forma del borde, por el dibujo y por si va llena o hueca. ─── */
+.uni { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; height: 30px; padding: 0 9px 0 7px;
+  font: 800 13px/1 "JetBrains Mono", ui-monospace, monospace; border: 2px solid; background: #FFFFFF; }
+.uni svg { width: 18px; height: 18px; flex: none; }
+.uni.libre    { border-radius: 15px; background: var(--verdeTinta); border-color: #FFFFFF; color: #FFFFFF; box-shadow: 0 0 0 2px var(--verdeTinta); }
+.uni.ocupada  { border-radius: 3px;  background: var(--fg); border-color: var(--fg); color: #FFFFFF; }
+.uni.ausente  { border-radius: 3px;  border-style: dashed; border-color: var(--ambarTinta2); color: var(--ambarTinta2); }
+.uni.sinsenal { border-radius: 15px; border-style: dotted; border-color: var(--pinGris); color: var(--dim); }
+.uni.suena { outline: 4px solid var(--acento); outline-offset: 3px; animation: suena 1s ease-in-out infinite; }
+@keyframes suena { 50% { outline-color: transparent; } }
+.marca-unidad { width: 0 !important; height: 0 !important; }
+.marca-unidad .uni { position: absolute; transform: translate(-50%, -50%); }
+.marca-cliente svg { display: block; filter: drop-shadow(0 3px 4px rgba(11,34,57,.35)); }
+.leaflet-container { background: var(--hueco); font: inherit; }
+.leaflet-control-attribution { font-size: 12px; }
+
+.barra { height: 14px; border-radius: 7px; background: var(--divider); overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--acento); transform-origin: left; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

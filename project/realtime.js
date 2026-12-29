@@ -74,7 +74,13 @@
   }
 
   // ─── CONEXIÓN ──────────────────────────────────────────────
-  function connect({ token, unitId }) {
+  // Las pantallas del modo despacho piden menos: la central sólo mira
+  // (`gps: false`) y un taxi no tiene un recorrido contra el que estimar
+  // progreso (`progreso: false`). Sin decir nada, lo de siempre.
+  let mandaGps = true, conProgreso = true;
+  function connect({ token, unitId, gps, progreso }) {
+    if (gps !== undefined) mandaGps = gps;
+    if (progreso !== undefined) conProgreso = progreso;
     authToken = token;
     // Quién soy, también con la sesión RESTAURADA: sólo `login()` lo ponía,
     // así que al reabrir la app el eco del SOS nunca se reconocía y el
@@ -126,7 +132,7 @@
       }
 
       // Arrancar el envío de GPS
-      startGps();
+      if (mandaGps) startGps();
     };
 
     ws.onmessage = (event) => {
@@ -175,6 +181,8 @@
           // La combi de hoy cambió (la eligió en la puerta, o Despacho):
           // la página corrige su sesión
           emit('combi', msg);
+        } else if (typeof msg.type === 'string' && msg.type.startsWith('carrera_')) {
+          emit('carrera', msg);   // oferta, retirada y cambio (modo despacho)
         } else if (msg.type === 'auth_error') {
           // Sesión inválida o expirada: no tiene sentido reintentar
           authFailed = true;
@@ -385,7 +393,7 @@
         lat: latitude,
         lng: longitude,
         speed: kmh != null && Number.isFinite(kmh) ? Math.round(kmh) : null, // km/h; null: no se sabe
-        routeProgress,
+        ...(conProgreso ? { routeProgress } : {}),
         // Los metros de error del GPS, como manda la app nativa: con más de
         // 100 m el servidor no juzga desvío ni parada (TRUCOS, T11).
         ...(Number.isFinite(accuracy) && accuracy >= 0 ? { precision: Math.round(accuracy) } : {}),
@@ -445,7 +453,7 @@
         type: 'gps',
         lat, lng,
         speed: 25 + Math.round(Math.random() * 15),
-        routeProgress: simProgress,
+        ...(conProgreso ? { routeProgress: simProgress } : {}),
         simulado: true,
         ...(saludDelTelefono() ? { telefono } : {}),
       });

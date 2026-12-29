@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7FAFD">
+<title>Carreras</title>
+<link rel="icon" href="icon-despacho-192.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@700;800&display=swap">
+<link rel="stylesheet" href="carreras-comun.css">
+<style>
+  /* La central. En la computadora, los pasos a la izquierda y el mapa al lado;
+     en el celular, el mapa arriba y los pasos al alcance del pulgar. */
+  #app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / 400px minmax(0, 1fr);
+    grid-template-areas: "cabeza cabeza" "panel mapa"; }
+  header { grid-area: cabeza; display: flex; align-items: center; gap: 10px 18px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #leyenda { display: flex; gap: 14px; margin-left: auto; }
+  #leyenda > span { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--fg2); white-space: nowrap; }
+  #leyenda .uni { height: 26px; padding: 0 7px 0 5px; }
+  #salir { min-height: 44px; }
+  #sinred { grid-column: 1 / -1; background: var(--ambarFondo); color: var(--ambarTinta2); border-bottom: 1px solid var(--ambarBorde); padding: 10px 20px; font-weight: 700; }
+  #mapa { grid-area: mapa; min-height: 0; z-index: 0; cursor: crosshair; }
+  #panel { grid-area: panel; overflow-y: auto; padding: 20px; background: var(--surface); border-right: 1px solid var(--line); }
+  h2 { font-size: 22px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+  h3 { font-size: 15px; margin: 28px 0 8px; color: var(--fg2); }
+  p { margin: 0 0 14px; color: var(--fg2); }
+  .pila { display: grid; gap: 12px; }
+  .fila { display: flex; gap: 10px; } .fila > button { flex: 1; }
+  .nota { border-radius: 12px; padding: 10px 14px; font-weight: 600; margin: 0 0 14px; }
+  .nota.mal { background: var(--rojoFondo); color: var(--rojoTinta); border: 1px solid var(--rojoBorde); }
+  .nota.ojo { background: var(--ambarFondo); color: var(--ambarTinta2); border: 1px solid var(--ambarBorde); }
+  .nota.bien { background: var(--verdeFondo); color: var(--verdeTinta); border: 1px solid var(--verdeBorde); }
+  #hablar { width: 100%; min-height: 128px; border-radius: 20px; font-size: 20px; display: grid; place-items: center; align-content: center; gap: 6px;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #hablar svg { width: 40px; height: 40px; }
+  #hablar.grabando { background: var(--azulTinta); box-shadow: 0 0 0 8px var(--azulBorde); }
+  .mandar { width: 100%; min-height: 60px; display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; gap: 0 12px; }
+  .mandar.primario { min-height: 84px; font-size: 20px; }
+  .mandar small { font-size: 14px; font-weight: 500; grid-column: 1; }
+  .mandar .dato { grid-column: 2; grid-row: 1 / span 2; font-size: 1.1em; }
+  .segundos { font-size: 56px; line-height: 1; }
+  .abierta { width: 100%; min-height: 60px; text-align: left; background: var(--bg); border: 1px solid var(--line); display: grid; gap: 2px; padding: 10px 14px; margin-bottom: 8px; font-weight: 600; }
+  .abierta small { font-weight: 500; color: var(--fg2); font-size: 14px; }
+  .abierta.falta { background: var(--ambarFondo); border-color: var(--ambarBorde); color: var(--ambarTinta2); }
+  .abierta.falta small { color: var(--ambarTinta2); }
+  .abierta[aria-current=true] { outline: 2px solid var(--acento); }
+  @media (max-width: 899px) {
+    #app { grid-template: auto auto 38dvh minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "cabeza" "aviso" "mapa" "panel"; }
+    #sinred { grid-area: aviso; padding: 8px 14px; }
+    header { flex-wrap: wrap; padding: 6px 14px; } header h1 { flex: 1; font-size: 16px; }
+    #leyenda { order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 4px; }
+    #leyenda b { display: none; }
+    #panel { border: 0; border-top: 1px solid var(--line); padding: 16px 14px 24px; }
+    h2 { font-size: 20px; } #hablar { min-height: 108px; }
+  }
+  @media (min-width: 900px) { #sinred { position: fixed; left: 50%; transform: translateX(-50%); top: 72px; z-index: 5; border: 1px solid var(--ambarBorde); border-radius: 12px; } }
+</style>
+</head>
+<body>
+<main id="ingreso" class="ingreso" hidden></main>
+<div id="app" hidden>
+  <header>
+    <h1 class="titular" id="empresa"></h1>
+    <div id="leyenda"></div>
+    <button id="salir">Salir</button>
+  </header>
+  <div id="sinred" role="status" hidden>Sin conexión. Lo que ves puede ser de hace un rato.</div>
+  <section id="panel"><div id="paso" aria-live="polite"></div><div id="abiertas"></div></section>
+  <div id="mapa"></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="realtime.js"></script>
+<script src="carreras-comun.js"></script>
+<script>
+'use strict';
+// La central de taxis: tres pasos y ninguno se escribe. Toca dónde está el
+// cliente, mantiene apretado para hablar, y le manda la carrera a la unidad
+// más cercana. Quién está cerca, quién puede y cuándo se acaba el tiempo lo
+// decide el servidor (server/carreras.js); acá se dibuja.
+const { api, sesion, ingreso, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo } = window.Carreras;
+const RT = window.RealtimeClient;
+const $ = (id) => document.getElementById(id);
+// La misma sesión que despacho.html: la cuenta es la misma
+const guardada = sesion('r14_dispatch_session');
+const VOZ_MAX_MS = 15_000;
+
+let yo = null, modalidad = null, mapa = null;
+let unidades = [];
+const carreras = new Map();      // id → como la cuenta el servidor
+const plazos = new Map();        // ofertaId → cuenta atrás
+let elegida = null;              // id de la carrera que se está mirando
+let punto = null, marca = null;  // el cliente, antes de crear la carrera
+let borrador = '';               // la referencia que se está escribiendo
+let vozSinSubir = null;          // grabada y todavía sin llegar al servidor
+let nota = null;                 // { tipo, texto } arriba del paso
+let cercanos = null;             // la última lista, de `elegida`
+
+const pedir = async (m, r, c) => {
+  try { return await api(m, r, yo.token, c); }
+  catch (e) {
+    if (e.status === 401) { salir('Tu sesión terminó. Entra de nuevo.'); }
+    throw e;
+  }
+};
+
+// ─── ENTRAR Y SALIR ──────────────────────────────────────────
+function mostrarIngreso(aviso) {
+  $('app').hidden = true; $('ingreso').hidden = false;
+  ingreso($('ingreso'), { titulo: 'La central', aviso, alEntrar: async (d) => {
+    if (d.role !== 'dispatch' && d.role !== 'manager') throw new Error('Esta cuenta es de un conductor. La central entra con la suya.');
+    guardada.guardar(d);
+    if (!d.modalidad) { location.replace('despacho.html'); return; }   // empresa de ruta: su panel
+    await abrir(d);
+  } });
+}
+function salir(aviso) {
+  RT.disconnect();
+  if (!aviso && yo) RT.logout(yo.token);
+  guardada.borrar(); yo = null;
+  mostrarIngreso(aviso);
+}
+async function abrir(d) {
+  yo = d;
+  let r;
+  try { r = await pedir('GET', '/admin/carreras'); }
+  catch (e) {
+    if (e.status === 404) { location.replace('despacho.html'); return; }   // empresa de ruta con la sesión ya abierta
+    if (e.status === 401) return;
+    if (e.status === 403) { salir(e.message); return; }
+    setTimeout(() => { if (yo === d) abrir(d); }, 3000);
+    $('ingreso').hidden = false; $('ingreso').innerHTML = '<p role="status">Sin conexión. Reintentando…</p>';
+    return;
+  }
+  modalidad = r.modalidad;
+  $('ingreso').hidden = true; $('app').hidden = false;
+  $('empresa').textContent = d.companyName || 'La central';
+  document.title = 'Carreras · ' + (d.companyName || '');
+  if (!mapa) {
+    mapa = crearMapa($('mapa'));
+    L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
+    mapa.on('click', (ev) => ponerCliente(ev.latlng));
+  }
+  recibirLista(r.carreras);
+  RT.on('state', (s) => { unidades = s.units; pintarUnidades(); });
+  RT.on('status', ({ connected }) => {
+    $('sinred').hidden = connected;
+    if (connected) refrescar();
+  });
+  RT.on('carrera', (m) => { if (m.type === 'carrera_cambio') recibir(m.carrera); });
+  RT.on('autherror', (m) => salir(m.error));
+  RT.connect({ token: d.token, unitId: d.unitId, gps: false });
+  pintar();
+}
+const refrescar = () => pedir('GET', '/admin/carreras').then(r => recibirLista(r.carreras)).catch(() => {});
+
+// ─── EL MAPA ─────────────────────────────────────────────────
+const marcas = new Map();
+let encuadrado = false;
+function pintarUnidades() {
+  const suenan = new Set([...carreras.values()].filter(c => c.oferta).map(c => c.oferta.vehicleId));
+  const cuenta = { libre: 0, ocupada: 0, ausente: 0, sinsenal: 0 };
+  const estan = new Set();
+  for (const u of unidades) {
+    const e = estadoDe(u); cuenta[e]++; estan.add(u.unitId);
+    const html = fichaUnidad(e, u.unitId, modalidad, suenan.has(u.unitId) ? 'suena' : '');
+    let m = marcas.get(u.unitId);
+    if (!m) { m = marcaUnidad([u.lat, u.lng], html).addTo(mapa); marcas.set(u.unitId, m); }
+    else {
+      m.setLatLng([u.lat, u.lng]);
+      if (m.html !== html) m.setIcon(L.divIcon({ className: 'marca-unidad', html }));
+    }
+    m.html = html;
+  }
+  for (const [id, m] of marcas) if (!estan.has(id)) { m.remove(); marcas.delete(id); }
+  $('leyenda').innerHTML = Object.keys(ESTADOS).map(e =>
+    `<span title="${ESTADOS[e].varios}">${fichaUnidad(e, cuenta[e], modalidad)}<b style="font-weight:500">${ESTADOS[e].varios}</b></span>`).join('');
+  if (!encuadrado && unidades.length) {
+    encuadrado = true;
+    mapa.fitBounds(L.latLngBounds(unidades.map(u => [u.lat, u.lng])).pad(.15), { maxZoom: 16 });
+  }
+}
+function ponerCliente(donde) {
+  if (grabacion || subiendo) return;
+  elegida = null; cercanos = null; vozSinSubir = null; nota = null;
+  punto = { lat: donde.lat, lng: donde.lng };
+  pintar();
+}
+function pintarCliente() {
+  const c = elegida != null && carreras.get(elegida);
+  const donde = c || punto;
+  if (!donde) { if (marca) { marca.remove(); marca = null; } return; }
+  if (marca) marca.setLatLng(donde); else marca = marcaCliente(donde).addTo(mapa);
+}
+
+// ─── LO QUE LLEGA ────────────────────────────────────────────
+function anotar(c) {
+  if (c.oferta && !plazos.has(c.oferta.ofertaId)) plazos.set(c.oferta.ofertaId, plazo(c.oferta.restanMs, c.oferta.esperaMs));
+  if (c.estado === 'terminada' || c.estado === 'cancelada') carreras.delete(c.id);
+  else carreras.set(c.id, c);
+}
+function recibirLista(lista) {
+  carreras.clear(); plazos.clear();
+  lista.forEach(anotar);
+  if (elegida != null && !carreras.has(elegida)) { elegida = null; cercanos = null; }
+  pintar();
+}
+const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno' };
+function recibir(c) {
+  const antes = carreras.get(c.id);
+  anotar(c);
+  if (c.id === elegida) {
+    if (!carreras.has(c.id)) {
+      nota = { tipo: 'ojo', texto: c.estado === 'cancelada' ? 'Carrera cancelada.' : `${c.vehicleId} terminó la carrera.` };
+      elegida = null;
+    } else if (antes && antes.estado === 'ofrecida' && c.estado === 'pendiente') {
+      const ultimo = c.intentos[c.intentos.length - 1];
+      nota = { tipo: 'ojo', texto: `${ultimo.vehicleId} ${CIERRE[ultimo.respuesta] || 'no la tomó'}. Mándala a la siguiente.` };
+      cercanos = null;
+    } else if (c.estado !== 'pendiente') nota = null;
+  }
+  pintar();
+}
+function elegir(id) { elegida = id; punto = null; nota = null; cercanos = null; vozSinSubir = null; pintar(); const c = carreras.get(id); mapa.panTo(c); }
+
+// ─── EL PASO DE AHORA ────────────────────────────────────────
+// Se vuelve a escribir sólo cuando cambia de paso o de contenido: si no, cada
+// aviso del servidor le borraría la referencia a medio escribir.
+let pintado = null;
+function pintar() {
+  if (!yo || !mapa) return;
+  pintarCliente(); pintarUnidades(); pintarAbiertas();
+  const c = elegida != null ? carreras.get(elegida) : null;
+  const clave = JSON.stringify([elegida, c && c.estado, c && c.oferta && [c.oferta.ofertaId, !!c.oferta.recibidaEn], !!punto, nota, cercanos, !!vozSinSubir, subiendo, c && c.conductor]);
+  if (clave === pintado) return;
+  pintado = clave;
+  const caja = $('paso');
+  const aviso = nota ? `<div class="nota ${nota.tipo}" role="status">${esc(nota.texto)}</div>` : '';
+  if (!c && !punto) {
+    caja.innerHTML = `${aviso}<h2 class="titular">Toca en el mapa dónde está el cliente</h2>
+      <p>Después le hablas al ${esc(modalidad.conductor)} y le mandas la carrera.</p>`;
+  } else if (!c) pasoHablar(caja, aviso);
+  else if (c.estado === 'pendiente') pasoMandar(caja, aviso, c);
+  else if (c.estado === 'ofrecida') pasoEsperar(caja, aviso, c);
+  else {
+    caja.innerHTML = `${aviso}<div class="nota bien">${esc(c.vehicleId)} tomó la carrera</div>
+      <h2 class="titular">${esc(c.conductor)} va por el cliente</h2>
+      ${c.referencia ? `<p>${esc(c.referencia)}</p>` : ''}
+      <div class="fila"><button class="primario" data-haz="nueva">Nueva carrera</button><button data-haz="cancelar">Cancelar esta</button></div>`;
+  }
+}
+function pasoHablar(caja, aviso) {
+  caja.innerHTML = `${aviso}<h2 class="titular">Dile al ${esc(modalidad.conductor)} dónde es</h2>
+    <div class="pila">
+      <label>Referencia, si hace falta <input id="ref" maxlength="140" autocomplete="off" placeholder="Portón verde, frente al colegio"></label>
+      ${vozSinSubir ? `<button class="primario" data-haz="subir" ${subiendo ? 'disabled' : ''}>${subiendo ? 'Guardando…' : 'Reintentar'}</button>`
+        : `<button class="primario" id="hablar" ${subiendo ? 'disabled' : ''}>${DIBUJO.microfono}<span>Mantén apretado para hablar</span></button>`}
+      <div class="fila"><button data-haz="sinvoz">Seguir sin voz</button><button data-haz="nueva">Cambiar de lugar</button></div>
+    </div>`;
+  const ref = $('ref');
+  ref.value = borrador;
+  const sinVoz = caja.querySelector('[data-haz=sinvoz]');
+  const mirar = () => { borrador = ref.value; sinVoz.disabled = subiendo || !borrador.trim(); };
+  ref.addEventListener('input', mirar); mirar();
+  const b = $('hablar');
+  if (!b) return;
+  b.addEventListener('pointerdown', (ev) => { if (ev.button) return; ev.preventDefault(); try { b.setPointerCapture(ev.pointerId); } catch {} empezarAGrabar(b); });
+  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, soltar);
+  b.addEventListener('keydown', (ev) => { if ((ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); if (!ev.repeat) empezarAGrabar(b); } });
+  b.addEventListener('keyup', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') soltar(); });
+  b.addEventListener('blur', soltar);
+  b.addEventListener('contextmenu', (ev) => ev.preventDefault());
+}
+function pasoMandar(caja, aviso, c) {
+  if (!cercanos) { buscarCercanos(c.id); }
+  const lista = cercanos || [];
+  const boton = (u, i) => `<button class="mandar ${i ? '' : 'primario'}" data-manda="${esc(u.vehicleId)}">
+      <span>${i ? '' : 'Mandar a '}${esc(u.vehicleId)}</span><small>${esc(u.conductor)}${u.respuesta ? ' · ya ' + (CIERRE[u.respuesta] || 'la vio') : u.lejos ? ' · está lejos' : ''}</small>
+      <span class="dato">${distancia(u.distanciaM)}</span></button>`;
+  caja.innerHTML = `${aviso}<h2 class="titular">${!cercanos ? 'Buscando la más cercana…' : lista.length ? 'Mándala a la más cercana' : `Ahora no hay ${esc(modalidad.unidades)} libres`}</h2>
+    ${cercanos && !lista.length ? '<p>La lista se actualiza sola apenas alguien se libere.</p>' : ''}
+    <div class="pila">${lista.map(boton).join('')}
+    <div class="fila"><button data-haz="regrabar">Hablar de nuevo</button><button data-haz="cancelar">Cancelar</button></div></div>`;
+}
+function pasoEsperar(caja, aviso, c) {
+  const o = c.oferta;
+  caja.innerHTML = `${aviso}<h2 class="titular">Le suena a ${esc(o.vehicleId)}</h2>
+    <p>${esc(o.conductor)}, a ${distancia(o.distanciaM)}</p>
+    <div class="nota ${o.recibidaEn ? 'bien' : 'ojo'}" id="recibida">${o.recibidaEn ? '✓ Le llegó al teléfono' : 'Todavía no le llega al teléfono'}</div>
+    <div class="pila"><div><span class="segundos titular dato" id="segundos"></span> segundos</div>
+    <div class="barra"><i id="barra"></i></div>
+    <button data-haz="cancelar">Cancelar la carrera</button></div>`;
+  avanzar();
+}
+function avanzar() {
+  const c = elegida != null && carreras.get(elegida);
+  const s = $('segundos');
+  if (!c || !c.oferta || !s) return;
+  const p = plazos.get(c.oferta.ofertaId);
+  s.textContent = Math.ceil(p.restan() / 1000);
+  $('barra').style.transform = `scaleX(${p.parte()})`;
+}
+setInterval(avanzar, 200);
+
+function pintarAbiertas() {
+  const orden = { pendiente: 0, ofrecida: 1, tomada: 2 };
+  const lista = [...carreras.values()].sort((a, b) => orden[a.estado] - orden[b.estado] || b.id - a.id);
+  const que = (c) => c.estado === 'pendiente' ? (c.intentos.length ? 'Volvió: falta mandarla a otra' : 'Falta mandarla')
+    : c.estado === 'ofrecida' ? `Le suena a ${c.oferta.vehicleId}` : `${c.vehicleId} la tomó`;
+  const hora = (t) => new Date(t).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const html = lista.length ? `<h3>Carreras abiertas (${lista.length})</h3>` + lista.map(c =>
+    `<button class="abierta ${c.estado === 'pendiente' ? 'falta' : ''}" data-abre="${c.id}" aria-current="${c.id === elegida}">
+      <span>${esc(que(c))}</span><small>${hora(c.creadaEn)}${c.referencia ? ' · ' + esc(c.referencia) : ''}</small></button>`).join('') : '';
+  if ($('abiertas').html !== html) { $('abiertas').innerHTML = html; $('abiertas').html = html; }
+}
+
+let buscando = false;
+async function buscarCercanos(id) {
+  if (buscando) return;
+  buscando = true;
+  try {
+    const r = await pedir('GET', `/admin/carreras/${id}/cercanos`);
+    if (id === elegida && !dedoAbajo) cercanos = r.unidades;
+  } catch (e) {
+    if (id === elegida && !cercanos) { cercanos = []; nota = { tipo: 'mal', texto: e.message }; }
+  } finally { buscando = false; }
+  pintar();
+}
+// Las unidades se mueven: la lista se renueva sola, pero nunca bajo el dedo
+let dedoAbajo = false;
+addEventListener('pointerdown', () => { dedoAbajo = true; });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { dedoAbajo = false; }, 50));
+setInterval(() => {
+  const c = elegida != null && carreras.get(elegida);
+  if (c && c.estado === 'pendiente' && !dedoAbajo && !ocupado) buscarCercanos(c.id);
+}, 5000);
+
+// ─── LO QUE SE TOCA ──────────────────────────────────────────
+let ocupado = false;
+async function hacer(boton, fn) {
+  if (ocupado) return;
+  ocupado = true; boton.disabled = true;
+  try { await fn(); }
+  catch (e) {
+    nota = { tipo: 'mal', texto: e.status ? e.message : 'No hay conexión: mira la lista antes de repetir.' };
+    if (e.datos && e.datos.carrera) anotar(e.datos.carrera);
+    cercanos = null; if (yo) refrescar();
+  } finally { ocupado = false; boton.disabled = false; pintado = null; pintar(); }
+}
+$('panel').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.abre) { elegir(Number(b.dataset.abre)); return; }
+  if (b.dataset.manda) {
+    const id = elegida;
+    hacer(b, async () => { nota = null; recibir((await pedir('POST', `/admin/carreras/${id}/ofrecer`, { vehicleId: b.dataset.manda })).carrera); });
+    return;
+  }
+  const c = elegida != null && carreras.get(elegida);
+  switch (b.dataset.haz) {
+    case 'nueva': elegida = null; punto = null; nota = null; vozSinSubir = null; borrador = ''; pintar(); break;
+    case 'cancelar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {})).carrera); }); break;
+    // Hablar de nuevo es otra carrera en el mismo lugar: la voz no se edita
+    case 'regrabar': if (c) hacer(b, async () => {
+      await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {});
+      carreras.delete(c.id); elegida = null; cercanos = null; nota = null;
+      punto = { lat: c.lat, lng: c.lng }; borrador = c.referencia || '';
+    }); break;
+    case 'subir': subir(vozSinSubir); break;
+    case 'sinvoz': subir(null); break;
+  }
+});
+$('salir').addEventListener('click', () => salir());
+
+// ─── LA VOZ ──────────────────────────────────────────────────
+let grabacion = null, subiendo = false;
+async function empezarAGrabar(boton) {
+  if (grabacion || subiendo) return;
+  const g = grabacion = { suelto: false, trozos: [] };
+  const texto = boton.querySelector('span');
+  const fallar = (t) => { grabacion = null; nota = { tipo: 'mal', texto: t }; pintado = null; pintar(); };
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    fallar('Este navegador no deja usar el micrófono aquí. Escribe la referencia y sigue sin voz.'); return;
+  }
+  texto.textContent = 'Espera…';
+  let audio;
+  try { audio = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch { fallar('No hay permiso para el micrófono. Actívalo en el navegador, o escribe la referencia y sigue sin voz.'); return; }
+  const apagar = () => audio.getTracks().forEach(t => t.stop());
+  if (g.suelto) { apagar(); fallar('Mantén apretado mientras hablas y suelta al terminar.'); return; }
+  const tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+  let grabador;
+  try { grabador = new MediaRecorder(audio, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 24_000 }); grabador.start(); }
+  catch { apagar(); fallar('El micrófono no arrancó. Prueba de nuevo.'); return; }
+  const desde = performance.now();
+  boton.classList.add('grabando');
+  const reloj = setInterval(() => {
+    const queda = Math.max(0, VOZ_MAX_MS - (performance.now() - desde));
+    texto.textContent = `Habla. Quedan ${Math.ceil(queda / 1000)} s`;
+    if (!queda) soltar();
+  }, 100);
+  grabador.ondataavailable = (e) => { if (e.data.size) g.trozos.push(e.data); };
+  grabador.onstop = () => {
+    clearInterval(reloj); apagar(); grabacion = null;
+    if (performance.now() - desde < 600 || !g.trozos.length) { fallar('Quedó muy corta. Mantén apretado mientras hablas.'); return; }
+    const lector = new FileReader();
+    lector.onload = () => { vozSinSubir = lector.result; subir(vozSinSubir); };
+    lector.onerror = () => fallar('La grabación no se pudo leer. Prueba de nuevo.');
+    lector.readAsDataURL(new Blob(g.trozos, { type: grabador.mimeType || tipo }));
+  };
+  g.parar = () => { if (grabador.state === 'recording') grabador.stop(); };
+}
+function soltar() { if (grabacion && !grabacion.suelto) { grabacion.suelto = true; if (grabacion.parar) grabacion.parar(); } else if (grabacion && grabacion.parar) grabacion.parar(); }
+async function subir(audio) {
+  if (subiendo || !punto) return;
+  subiendo = true; nota = null; pintar();
+  try {
+    const r = await api('POST', '/admin/carreras', yo.token, { ...punto, referencia: borrador.trim() || undefined, audio: audio || undefined }, 20_000);
+    vozSinSubir = null; punto = null; borrador = ''; cercanos = null;
+    elegida = r.carrera.id; anotar(r.carrera);
+  } catch (e) {
+    if (e.status === 401) { subiendo = false; salir('Tu sesión terminó. Entra de nuevo.'); return; }
+    // Lo que el servidor rechazó no va a pasar por insistir: se graba otra
+    if (e.status >= 400 && e.status < 500) vozSinSubir = null;
+    nota = { tipo: 'mal', texto: e.status ? e.message : 'No hay conexión. Tu voz está guardada aquí: reintenta.' };
+  }
+  subiendo = false; pintar();
+}
+
+const s = guardada.leer();
+if (s && s.token) abrir(s); else mostrarIngreso();
+</script>
+</body>
+</html>
