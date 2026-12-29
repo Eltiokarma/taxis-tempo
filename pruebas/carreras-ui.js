@@ -79,7 +79,7 @@ async function empresa(id, tipo, letra, cuantas) {
     await interceptarHttps(ctx);
     const p = await ctx.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', e => errores.push(`${pagina} ${ancho}: ${e.message}`));
-    p.on('console', m => { if (/Content Security Policy|La voz no sonó/.test(m.text())) errores.push(`${pagina} ${ancho}: ${m.text().slice(0, 200)}`); });
+    p.on('console', m => { if (/Content Security Policy|La voz no sonó|TypeError|ReferenceError/.test(m.text())) errores.push(`${pagina} ${ancho}: ${m.text().slice(0, 200)}`); });
     await p.goto(API + '/' + pagina, { waitUntil: 'domcontentloaded' });
     return p;
   }
@@ -100,7 +100,7 @@ async function empresa(id, tipo, letra, cuantas) {
         const g = document.createRange(); g.selectNodeContents(w.currentNode);
         for (const r of g.getClientRects()) if (r.width && (r.left < -1 || r.right > innerWidth + 1)) fuera.push(t.slice(0, 30));
       }
-      for (const el of document.querySelectorAll('button, input')) if (visible(el) && el.getBoundingClientRect().height < 44) dedos.push(el.textContent.trim().slice(0, 30));
+      for (const el of document.querySelectorAll('button, input')) if (visible(el) && (el.type === 'checkbox' ? el.closest('label') : el).getBoundingClientRect().height < 44) dedos.push(el.textContent.trim().slice(0, 30));
       for (const el of document.querySelectorAll('button, h1, h2, .pantalla p')) if (visible(el) && el.scrollWidth > el.clientWidth + 2) cortados.push(el.textContent.trim().slice(0, 30));
       return { sobra: Math.max(0, document.documentElement.scrollWidth - innerWidth), chicos, fuera, dedos, cortados };
     });
@@ -226,6 +226,38 @@ async function empresa(id, tipo, letra, cuantas) {
     await c.click('#termine');
     ok(T('terminé: LIBRE otra vez'), await seLee(c, '#t-titulo', /^LIBRE$/));
     ok(T('la central se queda sin carreras abiertas'), await hasta(async () => !await k.locator('.abierta').count()));
+
+    // ── pasa sola, y darle la carrera a otra ──
+    await tocarMapa(); await k.waitForSelector('#ref'); await k.fill('#ref', 'Puerta del hospital'); await k.click('[data-haz=sinvoz]');
+    await k.waitForSelector(`.mandar[data-manda="${A}"]`);
+    ok(T('de fábrica no pasa sola: lo elige la operadora'), !await k.isChecked('#sola'));
+    await k.check('#sola');
+    await foto(k, sello + '-central-7-pasa-sola');
+    await k.locator(`.mandar[data-manda="${A}"]`).click();
+    await c.waitForSelector('#oferta:not([hidden])');
+    await (await deslizar(c, -.7))();
+    ok(T('la deja y pasa sola a la siguiente, y la central lo lee'), await seLee(k, '#paso', new RegExp(`${A} la dejó. Pasó sola a ${B}`)), await k.innerText('#paso'));
+    await k.click('[data-haz=frenar]');
+    ok(T('se puede frenar'), await hasta(async () => !await k.locator('[data-haz=frenar]').count()));
+    const oC = (await pedir('GET', '/mi-carrera', t[B])).b.oferta;
+    await pedir('POST', '/mi-carrera/responder', t[B], { ofertaId: oC.ofertaId, toma: false });
+    await k.locator(`.mandar[data-manda="${A}"]`).click();
+    await c.waitForSelector('#oferta:not([hidden])');
+    await (await deslizar(c, .7))();
+    await hasta(() => c.isVisible('#tomada'));
+    await k.click('[data-haz=reasignar]');
+    ok(T('dársela a otra: el conductor lo lee y queda LIBRE'), await seLee(c, '#t-aviso', /a otra unidad/) && await seLee(c, '#t-titulo', /^LIBRE$/));
+    ok(T('y la carrera vuelve a la lista'), await seLee(k, '#paso', /ya no va/));
+    await k.uncheck('#sola'); await k.click('[data-haz=cancelar]');
+
+    // ── el día ──
+    await hasta(async () => !await k.locator('.abierta').count());
+    await k.click('#dia');
+    ok(T('el resumen del día cuenta las dos'), await seLee(k, '#d-datos', /De 2 carreras, 1 terminadas, 1 canceladas/), await k.innerText('#d-datos'));
+    await foto(k, sello + '-central-8-dia');
+    const [baja] = await Promise.all([k.waitForEvent('download'), k.click('#d-csv')]);
+    ok(T('y baja la hoja'), /^carreras-\d{4}-\d\d-\d\d\.csv$/.test(baja.suggestedFilename()), baja.suggestedFilename());
+    await k.click('#d-cerrar');
 
     // ── ocupado, y sin red en la pantalla grande ──
     await sleep(300); await c.click('#cambiar');

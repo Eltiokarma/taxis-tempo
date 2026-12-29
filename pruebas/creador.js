@@ -155,6 +155,17 @@ const pedir = (puerto, ruta, opts = {}) =>
        (luego.body.empresas || [])[0]?.tieneLogo === true,
        (luego.body.empresas || [])[0]?.tieneLogo);
 
+    // El tipo de empresa (server/modalidades.js) se elige al darla de alta
+    const altaTipo = (companyId, tipo) => pedir(P, '/gestion-x9k2/empresas', {
+      method: 'POST', headers: H, body: JSON.stringify({ companyId, name: 'De ' + tipo, tipo }) });
+    const conTipo = [await altaTipo('CR-MOTO', 'mototaxi'), await altaTipo('CR-RUTA', 'ruta'), await altaTipo('CR-MAL', 'avion')];
+    const lista = (await pedir(P, '/gestion-x9k2/empresas', { headers: H })).body.empresas;
+    const tipoDe = (id) => lista.find(e => e.companyId === id);
+    ok('el creador da de alta una empresa de mototaxi, y se ve en la lista',
+       conTipo[0].status === 200 && tipoDe('CR-MOTO')?.tipo === 'mototaxi', conTipo[0]);
+    ok('una de ruta queda como siempre, y un tipo inventado se rechaza',
+       conTipo[1].status === 200 && tipoDe('CR-RUTA') && !('tipo' in tipoDe('CR-RUTA')) && conTipo[2].status === 400 && !tipoDe('CR-MAL'), conTipo[2]);
+
     // Las mismas reglas que abajo: el panel de arriba no es una puerta
     // trasera para meter cosas que el de abajo rechaza.
     const svg = await pedir(P, `/gestion-x9k2/empresas/${e0.companyId}/logo`, {

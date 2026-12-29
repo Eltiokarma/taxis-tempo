@@ -19,7 +19,14 @@
   #leyenda { display: flex; gap: 14px; margin-left: auto; }
   #leyenda > span { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--fg2); white-space: nowrap; }
   #leyenda .uni { height: 26px; padding: 0 7px 0 5px; }
-  #salir { min-height: 44px; }
+  #salir, #dia { min-height: 44px; }
+  .sola { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+  .sola input { width: 24px; min-height: 24px; height: 24px; flex: none; accent-color: var(--acento); }
+  #resumen { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; padding: 20px; color: var(--fg); }
+  #resumen::backdrop { background: rgba(11,34,57,.45); }
+  #resumen table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #d-datos { margin: 16px 0; }
+  #resumen th, #resumen td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--divider); font-size: 15px; }
+  #resumen th:first-child, #resumen td:first-child { text-align: left; }
   #sinred { grid-column: 1 / -1; background: var(--ambarFondo); color: var(--ambarTinta2); border-bottom: 1px solid var(--ambarBorde); padding: 10px 20px; font-weight: 700; }
   #mapa { grid-area: mapa; min-height: 0; z-index: 0; cursor: crosshair; }
   #panel { grid-area: panel; overflow-y: auto; padding: 20px; background: var(--surface); border-right: 1px solid var(--line); }
@@ -49,7 +56,7 @@
   @media (max-width: 899px) {
     #app { grid-template: auto auto 38dvh minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "cabeza" "aviso" "mapa" "panel"; }
     #sinred { grid-area: aviso; padding: 8px 14px; }
-    header { flex-wrap: wrap; padding: 6px 14px; } header h1 { flex: 1; font-size: 16px; }
+    header { flex-wrap: wrap; padding: 6px 14px; } header h1 { flex: 1; font-size: 15px; line-height: 1.15; white-space: normal; }
     #leyenda { order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 4px; }
     #leyenda > span { flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.1; }
     #panel { border: 0; border-top: 1px solid var(--line); padding: 16px 14px 24px; }
@@ -64,12 +71,19 @@
   <header>
     <h1 class="titular" id="empresa"></h1>
     <div id="leyenda"></div>
+    <button id="dia">El día</button>
     <button id="salir">Salir</button>
   </header>
   <div id="sinred" role="status" hidden>Sin conexión. Lo que ves puede ser de hace un rato.</div>
   <section id="panel"><div id="paso" aria-live="polite"></div><div id="abiertas"></div></section>
   <div id="mapa"></div>
 </div>
+<dialog id="resumen" aria-labelledby="d-titulo">
+  <h2 class="titular" id="d-titulo">Las carreras del día</h2>
+  <label>Día <input type="date" id="d-dia"></label>
+  <div id="d-datos"></div>
+  <div class="fila"><button class="primario" id="d-csv">Bajar para Excel</button><button id="d-cerrar">Cerrar</button></div>
+</dialog>
 <script src="config.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="carreras-comun.js"></script>
@@ -197,13 +211,12 @@ function pintarCliente() {
 
 // ─── LO QUE LLEGA ────────────────────────────────────────────
 // El socket y las respuestas HTTP no llegan en orden: la respuesta de «Mandar»
-// puede venir después del aviso de que ya la dejaron. Una carrera sólo avanza
-// —cada oferta cerrada suma un intento—, así que lo atrasado se reconoce.
+// puede venir después del aviso de que ya la dejaron. `rev` sube con cada
+// cambio en el servidor, y lo atrasado se descarta.
 const cerradas = new Set();
-const avance = (c) => c.intentos.length * 10 + { pendiente: 0, ofrecida: 2, tomada: 4, terminada: 6, cancelada: 6 }[c.estado] + (c.oferta && c.oferta.recibidaEn ? 1 : 0);
 function anotar(c) {
   const tengo = carreras.get(c.id);
-  if (cerradas.has(c.id) || (tengo && avance(c) < avance(tengo))) return;
+  if (cerradas.has(c.id) || (tengo && c.rev < tengo.rev)) return;
   if (c.oferta && !plazos.has(c.oferta.ofertaId)) plazos.set(c.oferta.ofertaId, plazo(c.oferta.restanMs, c.oferta.esperaMs));
   if (c.estado === 'terminada' || c.estado === 'cancelada') { cerradas.add(c.id); carreras.delete(c.id); }
   else carreras.set(c.id, c);
@@ -215,10 +228,10 @@ function recibirLista(lista, habia = []) {
   if (elegida != null && !carreras.has(elegida)) { elegida = null; cercanos = null; }
   pintar();
 }
-const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno' };
+const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno', cancelada: 'la tuvo', reasignada: 'la soltó' };
 function recibir(c) {
   const antes = carreras.get(c.id);
-  if (cerradas.has(c.id) || (antes && avance(c) < avance(antes))) return;
+  if (cerradas.has(c.id) || (antes && c.rev < antes.rev)) return;
   anotar(c);
   if (c.id === elegida) {
     if (!carreras.has(c.id)) {
@@ -228,7 +241,12 @@ function recibir(c) {
       const ultimo = c.intentos[c.intentos.length - 1];
       nota = { tipo: 'ojo', texto: `${ultimo.vehicleId} ${CIERRE[ultimo.respuesta] || 'no la tomó'}. Mándala a la siguiente.` };
       cercanos = null;
-    } else if (c.estado !== 'pendiente') nota = null;
+    } else if (antes && antes.estado === 'tomada' && c.estado === 'pendiente') {
+      nota = { tipo: 'ojo', texto: `${antes.vehicleId} ya no va. Mándala a otra.` }; cercanos = null;
+    } else if (antes && antes.oferta && c.oferta && antes.oferta.ofertaId !== c.oferta.ofertaId) {
+      const ultimo = c.intentos[c.intentos.length - 1];
+      nota = { tipo: 'ojo', texto: `${ultimo.vehicleId} ${CIERRE[ultimo.respuesta] || 'no la tomó'}. Pasó sola a ${c.oferta.vehicleId}.` };
+    } else if (c.estado !== 'pendiente' && !(antes && antes.rev === c.rev) && !(antes && antes.oferta && c.oferta)) nota = null;
   }
   pintar();
 }
@@ -242,7 +260,7 @@ function pintar() {
   if (!yo || !mapa) return;
   pintarCliente(); pintarUnidades(); pintarAbiertas();
   const c = elegida != null ? carreras.get(elegida) : null;
-  const clave = JSON.stringify([elegida, c && c.estado, c && c.oferta && [c.oferta.ofertaId, !!c.oferta.recibidaEn], !!punto, nota, cercanos, !!vozSinSubir, subiendo, c && c.conductor]);
+  const clave = JSON.stringify([elegida, c && c.estado, c && c.sola, c && c.oferta && [c.oferta.ofertaId, !!c.oferta.recibidaEn], !!punto, nota, cercanos, !!vozSinSubir, subiendo, c && c.conductor]);
   if (clave === pintado) return;
   pintado = clave;
   const caja = $('paso');
@@ -257,7 +275,8 @@ function pintar() {
     caja.innerHTML = `${aviso}<div class="nota bien">${esc(c.vehicleId)} tomó la carrera</div>
       <h2 class="titular">${esc(c.conductor)} va por el cliente</h2>
       ${c.referencia ? `<p>${esc(c.referencia)}</p>` : ''}
-      <div class="fila"><button class="primario" data-haz="nueva">Nueva carrera</button><button data-haz="cancelar">Cancelar esta</button></div>`;
+      <div class="fila"><button class="primario" data-haz="nueva">Nueva carrera</button></div>
+      <div class="fila" style="margin-top:12px"><button data-haz="reasignar">Dársela a otra unidad</button><button data-haz="cancelar">Cancelar esta</button></div>`;
   }
 }
 function pasoHablar(caja, aviso) {
@@ -291,6 +310,7 @@ function pasoMandar(caja, aviso, c) {
   caja.innerHTML = `${aviso}<h2 class="titular">${!cercanos ? 'Buscando la más cercana…' : lista.length ? 'Mándala a la más cercana' : `Ahora no hay ${esc(modalidad.unidades)} libres`}</h2>
     ${cercanos && !lista.length ? '<p>La lista se actualiza sola apenas alguien se libere.</p>' : ''}
     <div class="pila">${lista.map(boton).join('')}
+    <label class="sola"><input type="checkbox" id="sola" ${pasaSola ? 'checked' : ''}><span>Si no la toma, que pase sola a la siguiente</span></label>
     <div class="fila"><button data-haz="regrabar">Hablar de nuevo</button><button data-haz="cancelar">Cancelar</button></div></div>`;
 }
 function pasoEsperar(caja, aviso, c) {
@@ -300,6 +320,7 @@ function pasoEsperar(caja, aviso, c) {
     <div class="nota ${o.recibidaEn ? 'bien' : 'ojo'}" id="recibida">${o.recibidaEn ? '✓ Le llegó al teléfono' : 'Todavía no le llega al teléfono'}</div>
     <div class="pila"><div><span class="segundos titular dato" id="segundos"></span> segundos</div>
     <div class="barra"><i id="barra"></i></div>
+    ${c.sola ? `<p style="margin:0">Si no la toma, pasa sola a la siguiente.</p><button data-haz="frenar">Que no pase sola</button>` : ''}
     <button data-haz="cancelar">Cancelar la carrera</button></div>`;
   avanzar();
 }
@@ -346,6 +367,43 @@ setInterval(() => {
   if (c && c.estado === 'pendiente' && !dedoAbajo && !ocupado) buscarCercanos(c.id);
 }, 5000);
 
+// La que ella prefiera se recuerda en este equipo; de fábrica, decide ella
+let pasaSola = false;
+try { pasaSola = localStorage.getItem('carreras_pasa_sola') === '1'; } catch {}
+$('panel').addEventListener('change', (ev) => {
+  if (ev.target.id !== 'sola') return;
+  pasaSola = ev.target.checked;
+  try { localStorage.setItem('carreras_pasa_sola', pasaSola ? '1' : '0'); } catch {}
+});
+
+// ─── EL DÍA ──────────────────────────────────────────────────
+const duracion = (seg) => seg == null ? '—' : seg < 60 ? `${seg} s` : `${Math.floor(seg / 60)} min ${seg % 60} s`;
+async function verDia(dia) {
+  const caja = $('d-datos');
+  caja.innerHTML = '<p role="status">Contando…</p>';
+  try {
+    const r = await pedir('GET', '/admin/carreras/dia' + (dia ? '?dia=' + dia : ''));
+    $('d-dia').value = r.dia;
+    caja.innerHTML = !r.total ? '<p>Ese día no hubo carreras.</p>' : `
+      <p>De ${r.total} carreras, <b>${r.terminadas} terminadas</b>, ${r.canceladas} canceladas y ${r.abiertas} abiertas.
+      ${r.tomadaEnSegMediana == null ? '' : `La mitad se tomó en ${duracion(r.tomadaEnSegMediana)} o menos.`}</p>
+      <table><thead><tr><th>Unidad</th><th>Terminó</th><th>Dejó</th><th>No contestó</th></tr></thead><tbody>
+      ${r.unidades.map(u => `<tr><td class="dato">${esc(u.vehicleId)}</td><td>${u.terminadas}</td><td>${u.dejadas}</td><td>${u.sinContestar}</td></tr>`).join('')}</tbody></table>`;
+  } catch (e) { caja.innerHTML = `<div class="nota mal">${esc(e.message)}</div>`; }
+}
+$('dia').addEventListener('click', () => { $('d-dia').value = ''; $('resumen').showModal(); verDia(); });
+$('d-dia').addEventListener('change', () => { if ($('d-dia').value) verDia($('d-dia').value); });
+$('d-cerrar').addEventListener('click', () => $('resumen').close());
+$('d-csv').addEventListener('click', async () => {
+  try {
+    const res = await fetch('/admin/carreras/dia.csv?dia=' + $('d-dia').value, { headers: { Authorization: 'Bearer ' + yo.token } });
+    if (!res.ok) throw new Error('El servidor no dio la hoja');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await res.blob()); a.download = `carreras-${$('d-dia').value}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  } catch (e) { $('d-datos').insertAdjacentHTML('afterbegin', `<div class="nota mal">No se pudo bajar: ${esc(e.message)}</div>`); }
+});
+
 // ─── LO QUE SE TOCA ──────────────────────────────────────────
 let ocupado = false;
 async function hacer(boton, fn) {
@@ -364,7 +422,7 @@ $('panel').addEventListener('click', (ev) => {
   if (b.dataset.abre) { elegir(Number(b.dataset.abre)); return; }
   if (b.dataset.manda) {
     const id = elegida;
-    hacer(b, async () => { nota = null; recibir((await pedir('POST', `/admin/carreras/${id}/ofrecer`, { vehicleId: b.dataset.manda })).carrera); });
+    hacer(b, async () => { nota = null; recibir((await pedir('POST', `/admin/carreras/${id}/ofrecer`, { vehicleId: b.dataset.manda, sola: pasaSola })).carrera); });
     return;
   }
   const c = elegida != null && carreras.get(elegida);
@@ -377,6 +435,8 @@ $('panel').addEventListener('click', (ev) => {
       cerradas.add(c.id); carreras.delete(c.id); elegida = null; cercanos = null; nota = null;
       punto = { lat: c.lat, lng: c.lng }; borrador = c.referencia || '';
     }); break;
+    case 'frenar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/sola`, { sola: false })).carrera); }); break;
+    case 'reasignar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/reasignar`, {})).carrera); }); break;
     case 'subir': subir(vozSinSubir); break;
     case 'sinvoz': subir(null); break;
   }

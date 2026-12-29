@@ -939,8 +939,11 @@ unidad. Las de ruta no reciben ninguno de los dos.
 | `POST /admin/carreras` `{lat, lng, audio?, referencia?}` | Crea. Pide voz o referencia (140 letras). Voz de más de 700 000 caracteres: 413 |
 | `GET /admin/carreras` | Las abiertas, y la `modalidad` |
 | `GET /admin/carreras/:id/cercanos` | Libres y con señal, por distancia recta. Las que ya contestaron ésta, al final |
-| `POST /admin/carreras/:id/ofrecer` `{vehicleId}` | La ofrece a una. 409 con `motivo` si ya está sonando, tomada, o la unidad no puede |
+| `POST /admin/carreras/:id/ofrecer` `{vehicleId, sola?}` | La ofrece a una. Con `sola: true`, si la dejan o vence pasa sola a la siguiente cercana que no la vio, hasta `modalidad.intentos`. 409 con `motivo` si ya está sonando, tomada, o la unidad no puede |
+| `POST /admin/carreras/:id/sola` `{sola}` | Frena (o prende) lo anterior mientras suena |
+| `POST /admin/carreras/:id/reasignar` | Una tomada vuelve a pendiente; al conductor le llega `carrera_retirada` con motivo `reasignada` |
 | `POST /admin/carreras/:id/cancelar` | Desde pendiente, ofrecida o tomada |
+| `GET /admin/carreras/dia?dia=2026-12-31` | El resumen del día; con `/dia.csv`, la hoja |
 
 **Conductor** (contesta sólo quien tiene el mando de la unidad):
 
@@ -956,7 +959,10 @@ unidad. Las de ruta no reciben ninguno de los dos.
 `restanMs`, para no depender de la hora del teléfono) y `carrera_retirada`
 `{ofertaId, carreraId, motivo}`. A la central: `carrera_cambio` `{carrera}`,
 sin la voz. Un `carrera_cambio` y la respuesta HTTP que lo causó pueden llegar
-en cualquier orden: vale el de más `intentos`.
+en cualquier orden: vale el de `rev` más alto.
+
+El `state` que recibe un conductor trae sólo su unidad; la flota entera la
+recibe la central.
 
 La voz viaja como `data:` y por eso el CSP lleva
 `media-src 'self' data: blob:`. Sin eso Chromium la rechaza sin que el servidor

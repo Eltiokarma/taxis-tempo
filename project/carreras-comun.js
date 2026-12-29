@@ -60,7 +60,7 @@
       if (boton.disabled) return;
       decir(''); boton.disabled = true; boton.textContent = 'Entrando…';
       try { await alEntrar(await api('POST', '/auth/login', null, { user: f.usuario.value.trim(), password: f.clave.value })); }
-      catch (e) { decir(e.message); }
+      catch (e) { if (e instanceof TypeError || e instanceof ReferenceError) console.error(e); decir(e.message); }
       finally { boton.disabled = false; boton.textContent = 'Entrar'; }
     });
   }

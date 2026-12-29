@@ -855,6 +855,8 @@ Su flota va en UNA ruta sin trazado que hace de grupo. Las reglas están en
 vencimiento lo decide el servidor, y la voz va sólo a la unidad que la recibe y
 se borra 24 h después de cerrar (`CARRERA_AUDIO_MS`). Una empresa de ruta no
 nota nada de esto: sus respuestas no cambian y esos endpoints le dan 404.
+La operadora puede pedir que pase sola a la siguiente, frenarla, dársela a
+otro, y ver el día con su hoja para Excel. Para quién se pensó: `USUARIOS.md`.
 Para verlo andar con doce unidades inventadas: `DEMO.md`.
 
 ## Quién puede qué (la línea entre los dos paneles)

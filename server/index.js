@@ -1845,7 +1845,8 @@ for (const a of ['desvio', 'vuelta_parcial', 'entrada_tardia', 'gps_simulado', '
                  'salio_solo', 'relevo', 'cambio_combi', 'sos', 'sos_atendido', 'grabacion',
                  'grabacion_pedida', 'grabacion_pedido_cancelado', 'aviso_visto', 'mensaje_a_central',
                  'carrera_creada', 'carrera_ofrecida', 'carrera_tomada', 'carrera_dejada', 'carrera_vencida',
-                 'carrera_retirada', 'carrera_cancelada', 'carrera_terminada'])
+                 'carrera_retirada', 'carrera_cancelada', 'carrera_terminada',
+                 'carrera_sigue_sola', 'carrera_frenada', 'carrera_reasignada', 'informe_carreras'])
   CLASE_AUDIT[a] = 'operacion';
 // Lo interno del portal de la central, en bolsa aparte: el equipo escribe todos
 // los días, y en la misma bolsa le borraba al creador sus altas y sus claves
@@ -4472,7 +4473,7 @@ function cambiarCombiDe(personId, vehicleId, actor) {
     watching.set(ws, ruta);
     try {
       ws.send(JSON.stringify({ type: 'combi', vehicleId, routeId: ruta, routeName: routeOf(ruta)?.name || ruta }));
-      ws.send(JSON.stringify({ type: 'state', ...buildState(ruta) }));
+      ws.send(JSON.stringify({ type: 'state', ...carreras.estadoPara(profiles.get(personId), buildState(ruta)) }));
       ws.send(JSON.stringify({ type: 'chat_history', routeId: ruta, items: recentHistory(ruta, vehicleId, personId) }));
       ws.send(mensajeGeometria(ruta));
     } catch {}
@@ -9332,6 +9333,7 @@ const carreras = montarCarreras(app, {
     return u ? displayName(u) : null;
   },
   medioValido: (...a) => medioValido(...a),   // se define más abajo
+  csvLinea: (...a) => csvLinea(...a), fechaHora: (...a) => fechaHora(...a),
   // ¿La unidad la maneja otro, este conductor fue relevado, o la reporta otro
   // teléfono suyo? Las mismas tres preguntas que hace `POST /gps`.
   tieneOtroElMando: (req, vehicleId, personId) =>
@@ -10250,7 +10252,7 @@ wss.on('connection', (ws) => {
       console.log(`${user.role === 'dispatch' ? 'Despacho conectado' : user.role === 'manager' ? 'Gerencia conectada' : `${user.role === 'collector' ? 'Cobrador' : 'Chofer'} identificado`}: ${quien} (${rutaInicial})`);
 
       // Recién ahora recibe el estado y la conversación en curso
-      ws.send(JSON.stringify({ type: 'state', ...buildState(rutaInicial) }));
+      ws.send(JSON.stringify({ type: 'state', ...carreras.estadoPara(profiles.get(user.unitId), buildState(rutaInicial)) }));
       // Y cuál es su combi de hoy: si Despacho se la cambió con la app
       // cerrada, el teléfono tenía la vieja guardada en la sesión y se medía
       // contra la combi de otro (revisión previa a la APK). El cliente la
@@ -12105,7 +12107,14 @@ function flushState(routeId) {
   // Con `true`: esta pasada es la que cuenta para la brecha promedio
   const estado = buildState(routeId, true);
   ultimoEstado.set(routeId, estado);
-  broadcastToRoute(routeId, { type: 'state', ...estado });
+  if (carreras.despacha(routeId)) {
+    // Taxi y mototaxi: la flota la mira la central; cada conductor, lo suyo
+    wss.clients.forEach((ws) => {
+      if (ws.readyState === 1 && watching.get(ws) === routeId) {
+        ws.send(JSON.stringify({ type: 'state', ...carreras.estadoPara(profiles.get(clients.get(ws)), estado) }));
+      }
+    });
+  } else broadcastToRoute(routeId, { type: 'state', ...estado });
   avisarTelefonos(routeId);
 }
 

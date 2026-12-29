@@ -12,6 +12,8 @@
 //   esperaSeg    cuánto suena una carrera antes de vencer
 //   sugeridos    cuántas unidades se le proponen a la central
 //   radioM       hasta dónde una unidad cuenta como cercana
+//   intentos     a cuántas unidades pasa sola una carrera antes de volver
+//                a la central
 //
 // Los números de arranque son un supuesto: se afinan con la calle.
 'use strict';
@@ -22,11 +24,11 @@ const MODALIDADES = Object.freeze({
   }),
   taxi: Object.freeze({
     despacha: true, unidad: 'taxi', unidades: 'taxis', conductor: 'conductor', icono: 'auto',
-    esperaSeg: 20, sugeridos: 5, radioM: 4000,
+    esperaSeg: 20, sugeridos: 5, radioM: 4000, intentos: 5,
   }),
   mototaxi: Object.freeze({
     despacha: true, unidad: 'mototaxi', unidades: 'mototaxis', conductor: 'conductor', icono: 'mototaxi',
-    esperaSeg: 20, sugeridos: 5, radioM: 2000,
+    esperaSeg: 20, sugeridos: 5, radioM: 2000, intentos: 5,
   }),
 });
 const TIPO_INICIAL = 'ruta';

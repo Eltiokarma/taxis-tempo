@@ -461,7 +461,7 @@ function Empresas({ api, empresas, recargar, aviso, fallo }) {
   const [abierta, setAbierta] = React.useState(null);
   const [nueva, setNueva] = React.useState(null);
   const [form, setForm] = React.useState({
-    companyId: '', name: '', ruc: '', contacto: '',
+    companyId: '', name: '', tipo: 'ruta', ruc: '', contacto: '',
     ruta: '', nombreRuta: '', despacho: '', clave: '',
   });
   const [sub, setSub] = React.useState({ usuario: '', clave: '' });
@@ -489,7 +489,7 @@ function Empresas({ api, empresas, recargar, aviso, fallo }) {
 
   const crear = () => correr(async () => {
     await api('/empresas', { method: 'POST', body: JSON.stringify(form) });
-    setForm({ companyId: '', name: '', ruc: '', contacto: '', ruta: '', nombreRuta: '', despacho: '', clave: '' });
+    setForm({ companyId: '', name: '', tipo: 'ruta', ruc: '', contacto: '', ruta: '', nombreRuta: '', despacho: '', clave: '' });
     setNueva(null);
   }, 'Empresa creada');
 
@@ -531,6 +531,14 @@ function Empresas({ api, empresas, recargar, aviso, fallo }) {
                 onChange={e => setForm({ ...form, name: e.target.value })} />
             </div>
             <div className="campo">
+              <label htmlFor="alta-tipo">Tipo de empresa</label>
+              <select id="alta-tipo" value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })}>
+                <option value="ruta">Ruta fija (combis)</option>
+                <option value="taxi">Taxi</option>
+                <option value="mototaxi">Mototaxi</option>
+              </select>
+            </div>
+            <div className="campo">
               <label>RUC</label>
               <input value={form.ruc} onChange={e => setForm({ ...form, ruc: e.target.value })} />
             </div>
@@ -539,8 +547,8 @@ function Empresas({ api, empresas, recargar, aviso, fallo }) {
               <input value={form.contacto} onChange={e => setForm({ ...form, contacto: e.target.value })} />
             </div>
             <div className="campo">
-              <label>Primera ruta</label>
-              <input value={form.ruta} placeholder="R-15"
+              <label>{form.tipo === 'ruta' ? 'Primera ruta' : 'Código del grupo de unidades'}</label>
+              <input value={form.ruta} placeholder={form.tipo === 'ruta' ? 'R-15' : 'FLOTA-15'}
                 onChange={e => setForm({ ...form, ruta: e.target.value })} />
             </div>
             <div className="campo">
@@ -654,7 +662,7 @@ function Empresas({ api, empresas, recargar, aviso, fallo }) {
                 el RUC para la factura, el contacto para llamar, y desde
                 cuándo es cliente. */}
             <div style={{ fontSize: 12, color: 'var(--dim2)' }}>
-              RUC {e.ruc || '—'} · contacto {e.contacto || '—'} · alta {diaConAnio(e.createdAt) || '—'}
+              {e.tipo ? `${e.tipo} · ` : ''}RUC {e.ruc || '—'} · contacto {e.contacto || '—'} · alta {diaConAnio(e.createdAt) || '—'}
             </div>
           </div>
 

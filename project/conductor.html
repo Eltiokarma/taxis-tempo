@@ -145,7 +145,18 @@ let ocupadoPidiendo = false;
 let miPosicion = null;
 let empezo = 0;
 
-const sinRed = () => !navigator.onLine || !socketVivo || pedidoFallido;
+// El navegador se dice «sin red» en una laptop sin wifi aunque el servidor esté
+// en ella misma: si el servidor contesta, hay con qué trabajar.
+let contesta = false;
+const desconectado = () => !navigator.onLine && !contesta;
+async function comprobarRed() {
+  if (navigator.onLine) return;
+  const antes = contesta;
+  try { contesta = (await fetch('/ping', { cache: 'no-store' })).ok; } catch { contesta = false; }
+  if (contesta !== antes) pintar();
+}
+setInterval(comprobarRed, 2000);   // sin red de por medio no hay aviso «offline» que escuchar
+const sinRed = () => desconectado() || !socketVivo || pedidoFallido;
 
 function anunciar(texto, ms = 7000) {
   nota = texto; clearTimeout(notaReloj);
@@ -267,7 +278,7 @@ async function sincronizar() {
     }
   }
 }
-const FIN = { cancelada: 'La central canceló la carrera.', vencida: 'Se acabó el tiempo. Sigues libre.', retirada: 'La carrera volvió a la central.' };
+const FIN = { cancelada: 'La central canceló la carrera.', vencida: 'Se acabó el tiempo. Sigues libre.', retirada: 'La carrera volvió a la central.', reasignada: 'La central le dio esta carrera a otra unidad.' };
 function alLlegar(m) {
   if (!enTurno) return;
   if (m.type === 'carrera_oferta') { movida++; sonar(m); }
@@ -275,11 +286,12 @@ function alLlegar(m) {
     movida++;
     // Con la respuesta en camino, manda lo que conteste el servidor
     if (oferta && !oferta.enviando && oferta.ofertaId === m.ofertaId) { oferta = null; callar(); anunciar(FIN[m.motivo] || FIN.retirada); }
-    if (carrera && carrera.carreraId === m.carreraId) { carrera = null; callar(); tono([330, 262]); vibrar([400]); anunciar(FIN.cancelada, 15_000); }
+    if (carrera && carrera.carreraId === m.carreraId) { carrera = null; callar(); tono([330, 262]); vibrar([400]); anunciar(FIN[m.motivo] || FIN.cancelada, 15_000); }
     sincronizar();
   }
 }
-addEventListener('offline', pintar);
+addEventListener('offline', () => { contesta = false; comprobarRed(); pintar(); });
+comprobarRed();
 addEventListener('online', () => { if (enTurno) { RT.connect({ token: yo.token, unitId: yo.unitId }); sincronizar(); } pintar(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !enTurno) return;
@@ -420,7 +432,7 @@ function pintar() {
   // Lo que no se sabe no se afirma, y menos en la palabra grande
   const v = oferta ? { t: 'Avisando…', s: sinRed() ? 'Sin red. Seguimos intentando.' : oferta.enviando === 'toma' ? 'Todavía no es tuya.' : 'Le decimos a la central que la dejas.' }
     : enDuda ? { t: 'Sin red', s: 'No sabemos si la carrera quedó tuya. No vayas todavía: te lo decimos aquí apenas vuelva la señal.', d: DIBUJO.duda }
-    : !servidor && navigator.onLine && performance.now() - empezo < 4000 ? { t: 'Espera…', s: 'Avisando a la central que empezaste.' }
+    : !servidor && !desconectado() && performance.now() - empezo < 4000 ? { t: 'Espera…', s: 'Avisando a la central que empezaste.' }
     : sinRed() ? { t: 'Sin red', s: 'No te pueden llegar carreras. Se conecta solo apenas haya señal.', d: DIBUJO.duda }
     : !servidor ? { t: 'Espera…', s: 'Avisando a la central que empezaste.' }
     : gpsMal && libre ? { t: 'Sin GPS', s: 'La central no te ve en el mapa. Prende la ubicación del teléfono y da permiso.', d: DIBUJO.duda, boton: true }
