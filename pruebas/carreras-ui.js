@@ -381,14 +381,15 @@ async function empresa(id, tipo, letra, cuantas) {
     ok(T('y la central lo ve ocupado'), await hasta(async () => (await vistos())[A].clase === 'ocupada'));
     await foto(c, sello + '-conductor-5-ocupado');
     await c.click('#cambiar'); await seLee(c, '#t-titulo', /^LIBRE$/);
-    await c.context().setOffline(true);
-    ok(T('sin red el título no dice LIBRE'), await seLee(c, '#t-titulo', /^Sin red$/));
-    await foto(c, sello + '-conductor-6-sin-red');
-    // Mientras tanto le mandan una: al volver la pide sola. Va sin voz.
+    // Le mandan una apenas se corta: al volver la pide sola. Va sin voz. Se
+    // arma antes, porque a los 6 s sin señal (SIN_SENAL_MS) ya no se la ofrece.
     await tocarMapa(); await k.waitForSelector('#ref'); await k.fill('#ref', 'Esquina del mercado');
-    await k.click('[data-haz=sinvoz]');
+    await k.click('[data-haz=sinvoz]'); await k.waitForSelector(`.mandar[data-manda="${A}"]`);
+    await c.context().setOffline(true);
     await k.locator(`.mandar[data-manda="${A}"]`).click();
+    ok(T('sin red el título no dice LIBRE'), await seLee(c, '#t-titulo', /^Sin red$/));
     ok(T('la central ve que todavía no le llega'), await seLee(k, '#paso', /Todavía no le llega/));
+    await foto(c, sello + '-conductor-6-sin-red');
     await c.context().setOffline(false);
     ok(T('al volver la red aparece la carrera que se perdió'), await hasta(async () => await c.isVisible('#oferta') && /Esquina del mercado/.test(await c.innerText('#o-ref')), 12000));
     await k.click('[data-haz=cancelar]');
