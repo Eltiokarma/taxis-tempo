@@ -73,6 +73,7 @@ ${falta() ? `<p class="aviso" role="alert">La demo todavía no está lista. ${fa
 <li>En el conductor, desliza para tomarla. Avanza con el botón grande: ya llegué, cliente a bordo, terminé. La central lo ve en cada paso.</li>
 <li>Escríbanse: en la central toca una unidad, en el conductor «La central».</li>
 <li>Desliza el SOS del conductor hasta el final. En la central suena hasta que alguien toca «Atendido».</li>
+<li>En el conductor, mira «Mapa» y «Tú»: sus horas y carreras de 7 y 30 días, y qué ve de él la central.</li>
 <li>En «Ajustes» pon la pantalla de noche.</li>
 <li>En la gerencia cambia el logo, el color y cómo llaman a las unidades, y mira los números.</li>
 </ol>

@@ -232,12 +232,23 @@ async function sembrar(g, solas) {
     // Y los seis días de antes, copiando las de hoy a otra hora: la gerencia
     // necesita una semana para que sus números digan algo
     const copia = db.prepare(`INSERT INTO carreras (companyId, routeId, creadaPor, creadaEn, lat, lng, referencia, estado, vehicleId, conductorId, tomadaEn, llegoEn, abordoEn, cerradaEn, sinCliente)
-      SELECT companyId, routeId, creadaPor, @t, lat, lng, referencia, estado, vehicleId, conductorId, @t + (tomadaEn - creadaEn), @t + (llegoEn - creadaEn), @t + (abordoEn - creadaEn), @t + (cerradaEn - creadaEn), sinCliente
+      SELECT companyId, routeId, creadaPor, @t, lat, lng, referencia, estado, CASE WHEN tomadaEn IS NULL THEN vehicleId ELSE @unidad END, CASE WHEN tomadaEn IS NULL THEN conductorId ELSE @quien END, @t + (tomadaEn - creadaEn), @t + (llegoEn - creadaEn), @t + (abordoEn - creadaEn), @t + (cerradaEn - creadaEn), sinCliente
       FROM carreras WHERE id = @id AND cerradaEn IS NOT NULL`);
     const HORAS = [6, 7, 7, 8, 8, 9, 11, 12, 13, 13, 14, 16, 17, 18, 18, 19, 19, 20, 21, 22];
-    if (hechas.length) for (let d = 1; d <= 6; d++) for (let i = 0; i < randomInt(22, 47); i++) {
+    // y cada conductor, sus turnos: así su propia semana también dice algo
+    const choferes = db.prepare(`SELECT u.unitId, u.vehicleId, u.routeId FROM users u JOIN carreras c ON c.companyId = u.companyId WHERE c.id = ? AND u.role = 'driver' AND u.vehicleId IS NOT NULL`).all(hechas[0]);
+    const turno = db.prepare(`INSERT INTO shifts (personId, vehicleId, routeId, role, startedAt, lastSeenAt, endedAt) VALUES (?, ?, ?, 'driver', ?, ?, ?)`);
+    if (choferes.length) for (let d = 1; d <= 6; d++) {
       const dia = new Date(medianoche); dia.setDate(dia.getDate() - d);
-      copia.run({ id: alAzar(hechas), t: dia.setHours(alAzar(HORAS), randomInt(0, 60), randomInt(0, 60)) });
+      const deTurno = choferes.filter((c, i) => (i + d) % 6).map(c => {
+        const a = new Date(dia).setHours(randomInt(6, 12), randomInt(0, 60)), b = a + randomInt(7 * 60, 10 * 60) * 60_000;
+        turno.run(c.unitId, c.vehicleId, c.routeId, a, b, b);
+        return { ...c, a, b };
+      });
+      for (let i = 0; i < randomInt(22, 47); i++) {
+        const t = new Date(dia).setHours(alAzar(HORAS), randomInt(0, 60), randomInt(0, 60)), quienes = deTurno.filter(c => t > c.a && t < c.b - 30 * 60_000);
+        if (quienes.length) { const c = alAzar(quienes); copia.run({ id: alAzar(hechas), t, unidad: c.vehicleId, quien: c.unitId }); }
+      }
     }
   } finally { db.close(); }
 }

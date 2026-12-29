@@ -115,7 +115,18 @@
   .rapidas button { white-space: nowrap; border-radius: 24px; flex: none; }
   .rapidas + .escribir { border: 0; padding-top: 0; }
   .vacio { margin: auto; text-align: center; color: var(--fg2); font-size: 18px; max-width: 26ch; }
-  #h-lista { flex: 1; overflow-y: auto; padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
+  #h-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 14px; align-content: start; }
+  #h-lista { display: grid; gap: 10px; } #h-cuerpo h2 { font-size: 20px; line-height: 1.2; margin: 6px 0 0; } #h-cuerpo h2 + p { margin: -8px 0 0; color: var(--fg2); }
+  .tarjeta { background: var(--acento); color: var(--sobrePin); border-radius: 20px; padding: 16px; display: grid; gap: 14px; }
+  .tarjeta .cifras { display: flex; justify-content: space-between; gap: 16px; } .tarjeta .cifras b { display: block; font-size: 24px; line-height: 1.1; white-space: nowrap; } .tarjeta .cifras span { font-size: 15px; font-weight: 600; }
+  .tarjeta .opciones { background: transparent; border-color: currentColor; } .tarjeta .opciones button { color: inherit; } .tarjeta .opciones [aria-pressed=true] { background: var(--sobrePin); color: var(--acento); box-shadow: none; }
+  .barras { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 118px; } .barras.muchas { gap: 2px; }
+  .barras div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; line-height: 1.2; }
+  .barras i { width: 100%; max-width: 40px; border-radius: 4px 4px 0 0; background: currentColor; height: calc((100% - 42px) * var(--k)); min-height: 2px; } .barras.muchas i { height: calc((100% - 4px) * var(--k)); }
+  .puntas { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-top: -10px; }
+  .ve { padding: 0; margin: 0; list-style: none; display: grid; gap: 12px; } .ve li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; line-height: 1.35; } .ve svg { width: 24px; height: 24px; color: var(--acento); } .ve b { display: block; }
+  .volver { background: transparent; padding: 0 12px 0 0; display: inline-flex; align-items: center; gap: 4px; margin: -6px 0 8px; color: var(--acento); } .volver svg { width: 20px; height: 20px; }
+  .formu { display: grid; gap: 12px; } .formu label { display: grid; gap: 6px; font-weight: 700; } .formu [role=alert] { margin: 0; font-weight: 700; color: var(--rojoTinta); }
   .hecha { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: baseline; }
   .hecha b { font-size: 20px; } .hecha small { grid-column: 2; font-size: 15px; color: var(--fg2); }
   .hecha span { font-weight: 700; overflow-wrap: anywhere; }
@@ -124,7 +135,7 @@
      que ver ya entra por arriba, bajo la cabecera: si entrara por abajo empujaría
      el botón grande justo cuando el dedo va hacia él. */
   #franjas { position: absolute; z-index: 4; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 10px; right: 10px; display: grid; gap: 6px; }
-  #turno .centro, #puerta .centro { padding-top: var(--franjas, 0px); } #chat .hilo, #h-lista { padding-top: calc(14px + var(--franjas, 0px)); }
+  #turno .centro, #puerta .centro { padding-top: var(--franjas, 0px); } #chat .hilo, #h-cuerpo { padding-top: calc(14px + var(--franjas, 0px)); }
   #abajo { background: var(--surface); color: var(--fg); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); }
   .franja { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; font-weight: 700; font-size: 16px; line-height: 1.25; background: var(--azulFondo); color: var(--azulTinta); border: 1px solid var(--azulBorde); border-radius: 14px; box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
   .franja span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -208,8 +219,13 @@
 </main>
 
 <main id="hoy" class="pantalla" hidden>
-  <div class="cab"><div class="quien"><h1 class="titular" id="h-titulo">Hoy</h1><span id="h-sub"></span></div></div>
-  <div id="h-lista"></div>
+  <div class="cab"><div class="quien"><h1 class="titular" id="h-nombre"></h1><span id="h-unidad"></span></div><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
+  <div id="h-cuerpo">
+    <section class="tarjeta" id="h-periodo" aria-label="Tus horas y tus carreras"></section>
+    <div class="filas"><button data-abre="veo" id="h-veo"></button></div>
+    <h2 class="titular" id="h-titulo">Hoy</h2><p id="h-sub" hidden></p>
+    <div id="h-lista"></div>
+  </div>
 </main>
 </div>
 
@@ -322,7 +338,7 @@ function ver(cual) {
   $('sos').hidden = cual === 'chat';      // ahí manda el teclado; el teléfono sigue arriba
 }
 function mostrarIngreso(aviso) {
-  yo = null; $('d-hoja').close(); ver('ingreso'); mensajes = []; saliendo = []; franjas.clear(); pintarFranjas();
+  yo = null; $('d-hoja').close(); ver('ingreso'); mensajes = []; periodo = null; deHoy = null; saliendo = []; franjas.clear(); pintarFranjas();
   ingreso($('ingreso'), { titulo: 'Conductor', aviso, alEntrar: async (d) => {
     if (d.role !== 'driver') { RT.logout(d.token); throw new Error('Esta cuenta es de la central. Aquí entra el conductor.'); }
     if (!d.modalidad) { RT.logout(d.token); location.replace('Prototipo.html'); return; }   // empresa de ruta: su app
@@ -354,7 +370,7 @@ function mostrarPuerta(aviso) {
   $('p-nombre').textContent = yo.driverName || yo.name || '';
   letra('p-unidad', unidad);
   $('p-aviso').textContent = aviso || ''; $('p-aviso').hidden = !aviso;
-  pintarMarca(); revisar();
+  pintarMarca(); revisar(); traerPeriodo();
 }
 function sesionTerminada(texto) { cerrarTurnoLocal(); RT.olvidarSesion(); guardada.borrar(); mostrarIngreso(texto || 'Tu sesión terminó. Entra de nuevo.'); }
 function cerrarTurnoLocal() {
@@ -619,9 +635,9 @@ $('ausente').addEventListener('click', async () => {
 });
 
 // ─── LAS PANTALLAS ──────────────────────────────────────
-function abrirTab(t) { if (t !== tab) soltarPlano(false); tab = t; if (t === 'hoy') traerHoy(); if (t === 'chat') { franjas.delete('msg'); pintarFranjas(); } pintar(); if (t === 'chat') pintarChat(true); }
+function abrirTab(t) { if (t !== tab) soltarPlano(false); tab = t; if (t === 'hoy') { traerHoy(); traerPeriodo(); } if (t === 'chat') { franjas.delete('msg'); pintarFranjas(); } pintar(); if (t === 'chat') pintarChat(true); }
 for (const b of document.querySelectorAll('[data-tab]')) {
-  b.innerHTML = { turno: VEHICULOS.auto, mapa: DIBUJO.mapa, chat: DIBUJO.globo, hoy: DIBUJO.lista }[b.dataset.tab] + '<span></span>';
+  b.innerHTML = { turno: VEHICULOS.auto, mapa: DIBUJO.mapa, chat: DIBUJO.globo, hoy: DIBUJO.persona }[b.dataset.tab] + '<span></span>';
   b.addEventListener('click', () => abrirTab(b.dataset.tab));
 }
 let deHoy = null;
@@ -634,11 +650,49 @@ function pintarHoy() {
   const n = deHoy.terminadas;
   texto('h-titulo', !n ? 'Hoy' : n === 1 ? 'Hoy hiciste 1 carrera' : `Hoy hiciste ${n} carreras`);
   const fuera = deHoy.carreras.filter(c => c.sinCliente || c.estado === 'cancelada').length;
-  texto('h-sub', fuera ? `${fuera} más no se ${fuera === 1 ? 'hizo' : 'hicieron'}` : '');
+  texto('h-sub', fuera ? `${fuera} más no se ${fuera === 1 ? 'hizo' : 'hicieron'}` : ''); $('h-sub').hidden = !fuera;
   const que = (c) => c.sinCliente ? 'El cliente no apareció' : c.estado === 'cancelada' ? 'La central la canceló' : c.estado === 'tomada' ? 'En curso'
     : `Duró ${Math.max(1, Math.round((c.cerradaEn - c.tomadaEn) / 60_000))} min${c.vehicleId !== unidad ? ' · en ' + c.vehicleId : ''}`;
   $('h-lista').innerHTML = deHoy.carreras.length ? deHoy.carreras.map(c => `<div class="hecha"><b class="dato">${hora(c.tomadaEn)}</b><span>${esc(c.referencia || 'Carrera por voz')}</span><small>${esc(que(c))}</small></div>`).join('')
     : '<p class="vacio">Todavía no tomas ninguna. Cuando termines la primera, aparece aquí con su hora.</p>';
+}
+
+// Su semana o su mes, con las mismas horas que cuenta el servidor
+let periodo = null, periodoDias = 7, periodoPide = 0, periodoFalla = false;
+const enHoras = (s) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+async function traerPeriodo() {
+  const turno = ++periodoPide, dias = periodoDias, de = yo;
+  pintarPeriodo();
+  try { const r = await api('GET', '/mi-carrera/periodo?dias=' + dias, de.token); if (turno !== periodoPide || yo !== de) return; periodo = { ...r, n: dias }; periodoFalla = false; }
+  catch { if (turno !== periodoPide) return; periodoFalla = true; }
+  pintarPeriodo();
+}
+function pintarPeriodo() {
+  if (!yo) return;
+  texto('h-nombre', yo.driverName || yo.name || ''); texto('h-unidad', unidad);
+  const p = periodo && periodo.n === periodoDias ? periodo : null;
+  const max = p ? Math.max(3600, ...p.dias.map(d => d.segundos)) : 1;
+  const semana = periodoDias === 7, corto = (d) => new Date(d + 'T12:00').toLocaleDateString('es-PE', semana ? { weekday: 'short' } : { day: 'numeric', month: 'short' }).replace('.', '');
+  const alto = (s) => s < 3600 ? (s >= 60 ? '<1' : '0') : String(Math.round(s / 3600));
+  const html = `<div class="opciones" role="group" aria-label="Periodo">${[7, 30].map(n => `<button data-periodo="${n}" aria-pressed="${n === periodoDias}">${n} días</button>`).join('')}</div>`
+    + (p ? `<div class="cifras"><div><b class="dato">${enHoras(p.segundos)}</b><span>en turno</span></div><div><b class="dato">${p.terminadas}</b><span>${p.terminadas === 1 ? 'carrera' : 'carreras'}</span></div></div>
+      <div class="barras ${semana ? '' : 'muchas'}" role="img" aria-label="Horas en turno por día: ${esc(p.dias.filter(d => d.segundos >= 60).map(d => corto(d.dia) + ', ' + enHoras(d.segundos)).join('; ') || 'ninguna')}">${p.dias.map(d => `<div>${semana ? `<span class="dato">${alto(d.segundos)}</span>` : ''}<i style="--k:${(d.segundos / max).toFixed(3)}"></i>${semana ? `<span>${corto(d.dia)}</span>` : ''}</div>`).join('')}</div>
+      ${semana ? '<div class="puntas"><span>Horas por día</span></div>' : `<div class="puntas"><span>${corto(p.dias[0].dia)}</span><span>Horas por día</span><span>hoy</span></div>`}`
+      : `<p style="margin:0;font-weight:700">${periodoFalla ? 'Sin señal: no se pudo traer. Toca 7 o 30 días para probar otra vez.' : 'Contando tus horas…'}</p>`);
+  if ($('h-periodo').html !== html) { $('h-periodo').innerHTML = html; $('h-periodo').html = html; }
+}
+$('h-periodo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-periodo]'); if (b) { periodoDias = Number(b.dataset.periodo); periodoFalla = false; traerPeriodo(); } });
+const fila = (dibujo, titulo, valor, atributo = '') => `<button ${atributo}>${DIBUJO[dibujo]}<span>${titulo}${valor ? `<small>${esc(valor)}</small>` : ''}</span>${DIBUJO.sigue}</button>`;
+$('h-veo').outerHTML = fila('ojo', 'Lo que la central ve de ti', 'Dónde estás, tu estado y tus carreras', 'data-abre="veo"');
+function hojaVeo() {
+  const p = periodo, ahora = !enTurno ? 'Ahora no estás en turno.' : sinRed() ? 'Ahora no hay señal: te ve como «sin señal».' : !servidor || gpsMal ? 'Ahora no recibe bien tu ubicación.'
+    : `Ahora te ve ${carrera ? 'ocupado, con una carrera' : servidor.ausente ? 'ausente' : servidor.libre ? 'libre' : 'ocupado'}.`;
+  const li = (d, t, x) => `<li>${DIBUJO[d]}<span><b>${t}</b>${x}</span></li>`;
+  abrirHoja('Lo que la central ve de ti', `<ul class="ve">
+    ${li('lugar', 'Dónde estás y a cuánto vas', `Solo con el turno abierto. Al terminarlo, este teléfono deja de mandarlo. ${ahora}`)}
+    ${li('lista', 'Tus carreras', 'A qué hora las tomas, llegas, sube el cliente y terminas.')}
+    ${li('duda', 'Lo que no tomas', p ? `En ${p.n} días dejaste ${p.dejadas}, no contestaste ${p.sinContestar} y devolviste ${p.soltadas}. La central lo ve por día y por unidad.` : 'Las que dejas, las que no contestas y las que devuelves, por día y por unidad.')}
+    ${li('globo', 'Lo que le escribes o le hablas', 'La gerencia ve además cuántas carreras hiciste en 7 y en 30 días.')}</ul>`);
 }
 
 // ─── HABLAR CON LA CENTRAL ───────────────────────────────────
@@ -706,6 +760,7 @@ document.addEventListener('click', (ev) => {
   if (b.dataset.otravez != null) { const m = saliendo[Number(b.dataset.otravez)]; if (m) insistir(m); }
   if (b.dataset.abre === 'telefonos') abrirHoja('Emergencias', `<p>Toca un número y llama. No necesita internet.</p><div class="pila">${telefonos(marca)}</div><p style="margin:14px 0 0">Llamar no le avisa a la central: para eso, desliza el SOS.</p>`);
   if (b.dataset.abre === 'ajustes') hojaAjustes();
+  if (b.dataset.abre === 'veo') hojaVeo();
   if (b.dataset.tema !== undefined) { tema.elegir({ dia: 'noche', noche: 'auto', auto: 'dia' }[tema.elegido]); if (enTurno) anunciar({ dia: 'Pantalla de día', noche: 'Pantalla de noche', auto: 'Automática: noche desde las 6:30' }[tema.elegido], 2500); pintarTema(); }
   if (b.dataset.suelta) soltarCarrera(b.dataset.suelta);
   if (b.dataset.sincliente !== undefined) { $('d-hoja').close(); terminar(true); }
@@ -810,13 +865,61 @@ const navegar = ([lat, lng]) => `https://www.google.com/maps/dir/?api=1&travelmo
 
 // ─── HOJAS: TELÉFONOS, AJUSTES, AYUDA ────────────────────────
 function abrirHoja(titulo, cuerpo) { texto('d-titulo', titulo); $('d-cuerpo').innerHTML = cuerpo; if (!$('d-hoja').open) $('d-hoja').showModal(); $('d-hoja').scrollTop = 0; }
+// Cada ajuste es una fila que dice cómo está; se cambia en su propia hoja
+const NOMBRE_TEMA = { dia: 'Día', noche: 'Noche', auto: 'Automática: noche desde las 6:30' };
 function hojaAjustes() {
-  const op = (grupo, actual, lista) => `<div class="opciones" role="group">${lista.map(([v, t]) => `<button data-op="${grupo}:${v}" aria-pressed="${v === String(actual)}">${t}</button>`).join('')}</div>`;
-  abrirHoja('Ajustes', `<h3 style="margin-top:0">Pantalla</h3>${op('tema', tema.elegido, [['dia', 'Día'], ['noche', 'Noche'], ['auto', 'Automática']])}
-    <h3>Avisos</h3>${op('vibra', gustos.vibra, [['false', 'Con sonido'], ['true', 'Solo vibra']])}
-    <h3>Mensajes de la central</h3>${op('voz', gustos.voz, [['true', 'Suenan solos'], ['false', 'Los abro yo']])}
-    <h3>Ayuda</h3><dl class="ayuda">${AYUDA.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`);
+  const gps = !enTurno ? 'Se usa solo con el turno abierto' : gpsMal ? 'No está llegando' : miPosicion ? 'La central te ve' : 'Buscando dónde estás';
+  abrirHoja('Ajustes', `<div class="filas">
+    ${fila('sol', 'Pantalla', NOMBRE_TEMA[tema.elegido], 'data-fila="pantalla"')}
+    ${fila('campana', 'Avisos', gustos.vibra ? 'Solo vibra' : 'Con sonido', 'data-fila="avisos"')}
+    ${fila('altavoz', 'Mensajes de la central', gustos.voz ? 'Suenan solos' : 'Los abres tú', 'data-fila="mensajes"')}
+    ${fila('lugar', 'Ubicación', gps, 'data-fila="ubicacion"')}
+    ${fila('lapiz', 'Cómo te llaman', yo.driverName || yo.name || '', 'data-fila="nombre"')}
+    ${fila('candado', 'Contraseña', window.DEMO_DESPACHO ? 'En la demo no se cambia' : 'Cambiarla cierra tus otros teléfonos', 'data-fila="clave"')}
+    ${fila('duda', 'Ayuda', 'Cómo funciona cada cosa', 'data-fila="ayuda"')}
+    ${fila('salir', 'Salir de la cuenta', enTurno ? 'Primero termina el turno' : '', 'data-fila="salir"')}</div>`);
 }
+const op = (grupo, actual, lista) => `<div class="opciones" role="group">${lista.map(([v, t]) => `<button data-op="${grupo}:${v}" aria-pressed="${v === String(actual)}">${t}</button>`).join('')}</div>`;
+const FILAS = {
+  pantalla: () => ['Pantalla', op('tema', tema.elegido, [['dia', 'Día'], ['noche', 'Noche'], ['auto', 'Automática']]) + '<p style="margin:14px 0 0">Automática pasa a noche a las 6:30 de la tarde.</p>'],
+  avisos: () => ['Avisos', op('vibra', gustos.vibra, [['false', 'Con sonido'], ['true', 'Solo vibra']]) + '<button data-prueba style="width:100%;margin-top:14px">Probar cómo suena</button>'],
+  mensajes: () => ['Mensajes de la central', op('voz', gustos.voz, [['true', 'Suenan solos'], ['false', 'Los abro yo']]) + '<p style="margin:14px 0 0">La voz de una carrera nueva suena siempre, salvo que elijas «Solo vibra».</p>'],
+  ubicacion: () => ['Ubicación', `<p>${!enTurno ? 'Al empezar turno, el teléfono te pide permiso para usarla.' : gpsMal ? 'La central no te ve. Prende la ubicación del teléfono y dale permiso a esta página.' : miPosicion ? 'La central te ve en el mapa.' : 'Todavía no llega la primera posición. Al aire libre es más rápido.'}</p><p>Deja la pantalla prendida: apagada, el navegador deja de mandar dónde estás. Un cargador en el auto ayuda, porque gasta batería.</p>`],
+  nombre: () => ['Cómo te llaman', `<form class="formu" data-formu="nombre"><label>Tu apodo<input name="alias" maxlength="30" autocomplete="off" value="${esc(periodo && periodo.alias || '')}" placeholder="${esc(yo.driverName || yo.name || '')}"></label><p style="margin:0">Así te ve la central. Si lo dejas vacío, usa tu nombre.</p><p role="alert" hidden></p><button class="primario">Guardar</button></form>`],
+  clave: () => ['Contraseña', window.DEMO_DESPACHO ? '<p>En la demo la clave es la misma para todos, así que aquí no se cambia. En tu empresa, cada conductor cambia la suya.</p>' : `<form class="formu" data-formu="clave"><input type="text" name="usuario" autocomplete="username" value="${esc(yo.unitId)}" hidden><label>La de ahora<input name="actual" type="password" autocomplete="current-password" required></label><label>La nueva, de 6 o más<input name="nueva" type="password" autocomplete="new-password" minlength="6" maxlength="64" required></label><p role="alert" hidden></p><button class="primario">Cambiarla</button></form>`],
+  ayuda: () => ['Ayuda', `<dl class="ayuda">${AYUDA.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`],
+  salir: () => ['Salir de la cuenta', enTurno ? '<p>Tienes el turno abierto. Toca «Terminar turno» en la pantalla del turno y después sal.</p>' : '<p>Para volver a entrar vas a necesitar tu usuario y tu contraseña.</p><button class="primario" data-salir style="width:100%">Salir</button>'],
+};
+function abrirFila(k) {
+  const [t, cuerpo] = FILAS[k]();
+  abrirHoja(t, `<button class="volver" data-fila="">${DIBUJO.vuelve}Ajustes</button>${cuerpo}`);
+}
+$('d-hoja').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.fila) abrirFila(b.dataset.fila); else if (b.dataset.fila === '') hojaAjustes();
+  if (b.dataset.prueba !== undefined) $('probar').click();
+  if (b.dataset.salir !== undefined) { $('d-hoja').close(); $('salir').click(); }
+});
+$('d-hoja').addEventListener('submit', async (ev) => {
+  const f = ev.target, cual = f.dataset.formu; if (!cual) return;
+  ev.preventDefault();
+  const boton = f.querySelector('.primario'), aviso = f.querySelector('[role=alert]'), rotulo = boton.textContent, de = yo;
+  if (boton.disabled) return;
+  boton.disabled = true; boton.textContent = 'Guardando…'; aviso.hidden = true;
+  try {
+    if (cual === 'nombre') {
+      const r = await api('POST', '/perfil/alias', yo.token, { alias: f.alias.value.trim() });
+      if (yo !== de) return;
+      if (periodo) periodo.alias = r.alias;
+      yo.driverName = r.alias || (periodo && periodo.nombre) || yo.name || yo.driverName; guardada.guardar(yo);
+      $('p-nombre').textContent = yo.driverName; pintarPeriodo();
+    } else { await api('POST', '/perfil/clave', yo.token, { actual: f.actual.value, nueva: f.nueva.value }); if (yo !== de) return; }
+    if (f.isConnected) f.innerHTML = `<p role="status" style="margin:0;font-weight:700;color:var(--verdeTinta)">${cual === 'nombre' ? `Listo. La central te ve como ${esc(yo.driverName)}.` : 'Contraseña cambiada. Tus otros teléfonos tienen que entrar de nuevo.'}</p>`;
+  } catch (e) {
+    aviso.textContent = e.status ? e.message : 'No hay red. No sabemos si se guardó: prueba otra vez.'; aviso.hidden = false;
+    boton.disabled = false; boton.textContent = rotulo;
+  }
+});
 const AYUDA = [
   ['Libre y ocupado', 'Libre: la central te ve y te puede mandar una carrera. Ocupado: subiste a alguien en la calle y no te llegan.'],
   ['Cuando suena una carrera', 'Desliza a la derecha para tomarla o a la izquierda para dejarla. Tiene que pasar la mitad de la pantalla.'],
@@ -834,7 +937,7 @@ $('d-hoja').addEventListener('click', (ev) => {
   if (g === 'tema') { tema.elegir(v); pintarTema(); } else { gustos[g] = v === 'true'; guardarGustos(); if (g === 'vibra') { vibrar([200]); tono([880]); } }
   for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x === b);
 });
-for (const b of document.querySelectorAll('[data-abre]')) b.innerHTML = b.dataset.abre === 'ajustes' ? DIBUJO.ajustes : DIBUJO.telefono;
+for (const b of document.querySelectorAll('.redondo[data-abre]')) b.innerHTML = b.dataset.abre === 'ajustes' ? DIBUJO.ajustes : DIBUJO.telefono;
 function pintarTema() { for (const b of document.querySelectorAll('[data-tema]')) if (b.tagName === 'BUTTON') b.innerHTML = tema.elegido === 'auto' ? '<b style="font-size:13px">AUTO</b>' : tema.elegido === 'noche' ? DIBUJO.luna : DIBUJO.sol; }
 pintarTema();
 $('probar').addEventListener('click', () => { habilitarSonido(); vibrar([200, 100, 200]); tono([880, 1175, 880, 1175]); setTimeout(() => leerEnVoz('Así suena la central'), 1000); });
@@ -901,7 +1004,7 @@ function pintarNav() {
   for (const b of document.querySelectorAll('[data-tab]')) {
     const t = b.dataset.tab, r = b.querySelector('span');
     b.setAttribute('aria-current', t === tab);
-    const dice = t === 'turno' ? (carrera ? 'Tu carrera' : 'Turno') : t === 'mapa' ? 'Mapa' : t === 'chat' ? 'La central' : deHoy && deHoy.terminadas ? `Hoy · ${deHoy.terminadas}` : 'Hoy';
+    const dice = t === 'turno' ? (carrera ? 'Tu carrera' : 'Turno') : t === 'mapa' ? 'Mapa' : t === 'chat' ? 'La central' : 'Tú';
     if (r.textContent !== dice) r.textContent = dice;
     let e = b.querySelector('em');
     if (t === 'chat' && n) { if (!e) { e = document.createElement('em'); b.append(e); } e.textContent = n > 9 ? '9+' : n; e.setAttribute('aria-label', n + ' sin leer'); } else if (e) e.remove();

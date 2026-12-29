@@ -345,8 +345,18 @@ async function empresa(id, tipo, letra, cuantas) {
     }
     await c.click('[data-tab=hoy]');
     ok(T('sus carreras de hoy: la que hizo y las que no'), await seLee(c, '#hoy', /Hoy hiciste 1 carrera[\s\S]*Portón verde/), await c.innerText('#hoy'));
-    await foto(c, sello + '-conductor-12-hoy'); await c.click('[data-tab=turno]');
-    await c.click('#turno [data-abre=ajustes]'); await c.click('[data-op="tema:noche"]'); await foto(c, sello + '-conductor-13-ajustes'); await c.click('#d-hoja [data-cerrar]'); await foto(c, sello + '-conductor-14-noche');
+    ok(T('sus horas y sus carreras de 7 días'), await seLee(c, '#h-periodo', /en turno[\s\S]*carrera/) && await c.locator('#h-periodo .barras div').count() === 7);
+    await foto(c, sello + '-conductor-12-hoy');
+    await c.click('[data-periodo="30"]'); ok(T('y de 30'), await hasta(async () => await c.locator('#h-periodo .barras div').count() === 30)); await foto(c, sello + '-conductor-17-mes');
+    await c.click('[data-abre=veo]'); ok(T('qué ve de él la central'), await seLee(c, '#d-hoja', /Ahora te ve libre/), await c.innerText('#d-hoja')); await foto(c, sello + '-conductor-18-veo'); await c.click('#d-hoja [data-cerrar]');
+    await c.click('[data-tab=turno]');
+    await c.click('#turno [data-abre=ajustes]'); await foto(c, sello + '-conductor-13-ajustes');
+    await c.click('[data-fila=clave]'); await c.fill('[name=actual]', 'no-es-esta'); await c.fill('[name=nueva]', 'otra-clave'); await c.click('#d-hoja .primario');
+    ok(T('una contraseña equivocada se dice ahí mismo'), await seLee(c, '#d-hoja [role=alert]', /no es esa/)); await foto(c, sello + '-conductor-19-clave');
+    await c.click('.volver'); await c.click('[data-fila=nombre]'); await c.fill('[name=alias]', 'El Zorro'); await c.click('#d-hoja .primario');
+    ok(T('el apodo se guarda y la fila lo dice'), await seLee(c, '#d-hoja', /te ve como El Zorro/) && (await c.click('.volver'), await seLee(c, '[data-fila=nombre]', /El Zorro/)));
+    await c.click('[data-fila=nombre]'); await c.fill('[name=alias]', ''); await c.click('#d-hoja .primario'); await seLee(c, '#d-hoja', /Listo/); await c.click('.volver');
+    await c.click('[data-fila=pantalla]'); await c.click('[data-op="tema:noche"]'); await c.click('.volver'); ok(T('la fila dice cómo quedó'), await seLee(c, '[data-fila=pantalla]', /Noche/)); await c.click('#d-hoja [data-cerrar]'); await foto(c, sello + '-conductor-14-noche');
     await sleep(300); await c.click('#ausente');
     ok(T('ausente, y la central lo ve'), await seLee(c, '#t-titulo', /^AUSENTE$/) && await hasta(async () => (await vistos())[A].clase === 'ausente'));
     await foto(c, sello + '-conductor-15-ausente');

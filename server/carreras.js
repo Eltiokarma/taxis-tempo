@@ -43,7 +43,7 @@ const MOTIVOS_SOLTAR = { mecanica: 'Falla mecánica', lejos: 'Está muy lejos', 
 function montarCarreras(app, {
   db, audit, requireDispatch, rutaObjetivo, companyOf, routeOf, vehicleOf, usuarioDe, nombreDe,
   metrosEntre, coordenadaValida, medioValido, csvLinea, fechaHora,
-  units, duenoDe, tieneOtroElMando, avisarPaneles, enviarAlMando, emitirEstado,
+  units, duenoDe, horasDe, tieneOtroElMando, avisarPaneles, enviarAlMando, emitirEstado,
 }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS carreras (
@@ -147,6 +147,7 @@ function montarCarreras(app, {
     deLaPersona: db.prepare('SELECT * FROM carreras WHERE conductorId = ? AND companyId = ? AND tomadaEn >= ? ORDER BY tomadaEn DESC'),
     reasignada: db.prepare(`UPDATE carrera_ofertas SET respuesta = ? WHERE carreraId = ? AND respuesta = 'toma'`),
     delDia: db.prepare('SELECT * FROM carreras WHERE companyId = ? AND creadaEn >= ? AND creadaEn < ? ORDER BY id'),
+    ofertasDePersona: db.prepare('SELECT respuesta, COUNT(*) n FROM carrera_ofertas WHERE personId = ? AND ofrecidaEn >= ? GROUP BY respuesta'),
     ofertasDelDia: db.prepare('SELECT o.* FROM carrera_ofertas o JOIN carreras c ON c.id = o.carreraId WHERE c.companyId = ? AND c.creadaEn >= ? AND c.creadaEn < ? ORDER BY o.id'),
     cerrar: db.prepare('UPDATE carreras SET estado = ?, cerradaEn = ? WHERE id = ? AND cerradaEn IS NULL'),
     oferta: db.prepare('SELECT * FROM carrera_ofertas WHERE id = ?'),
@@ -717,6 +718,32 @@ function montarCarreras(app, {
       carreras: filas.map(c => ({ id: c.id, estado: c.estado, sinCliente: !!c.sinCliente, vehicleId: c.vehicleId, referencia: c.referencia,
         tomadaEn: c.tomadaEn, llegoEn: c.llegoEn, abordoEn: c.abordoEn, cerradaEn: c.cerradaEn })),
     });
+  });
+
+  // Su semana o su mes: horas de turno (la misma cuenta que el resto del
+  // servidor) y carreras, día por día. Sólo lo suyo, maneje la unidad que maneje.
+  app.get('/mi-carrera/periodo', conductor, (req, res) => {
+    const dias = Number(req.query.dias || 7);
+    if (![7, 30].includes(dias)) return res.status(400).json({ error: 'El periodo es de 7 o 30 días' });
+    const yo = req.conductor.unitId, p2 = (x) => String(x).padStart(2, '0'), ahora = Date.now();
+    const clave = (t) => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+    const inicio = new Date(new Date().setHours(0, 0, 0, 0)); inicio.setDate(inicio.getDate() - dias + 1);
+    const porDia = [];
+    for (let i = 0; i < dias; i++) {
+      const a = new Date(inicio), b = new Date(inicio); a.setDate(a.getDate() + i); b.setDate(b.getDate() + i + 1);
+      porDia.push({ dia: clave(a), segundos: Math.max(0, Math.round(horasDe(yo, a.getTime(), Math.min(b.getTime(), ahora)))), terminadas: 0 });
+    }
+    const filaDe = new Map(porDia.map(f => [f.dia, f]));
+    let sinCliente = 0;
+    for (const c of q.deLaPersona.all(yo, req.conductor.companyId, inicio.getTime())) {
+      if (c.sinCliente) sinCliente++;
+      else if (c.estado === 'terminada') { const f = filaDe.get(clave(c.tomadaEn)); if (f) f.terminadas++; }
+    }
+    const n = Object.fromEntries(q.ofertasDePersona.all(yo, inicio.getTime()).map(f => [f.respuesta, f.n]));
+    const suma = (k) => porDia.reduce((s, f) => s + f[k], 0);
+    res.json({ dias: porDia, segundos: suma('segundos'), terminadas: suma('terminadas'), sinCliente,
+      dejadas: n.deja || 0, sinContestar: n.vencida || 0, soltadas: n.soltada || 0,
+      nombre: req.conductor.name, alias: req.conductor.alias || null });
   });
 
   app.post('/mi-carrera/terminar', conductor, (req, res) => {

@@ -108,6 +108,12 @@
     mototaxi: techo('<path d="M30 40q4-28 38-28h164q34 0 38 28zM30 40q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0M48 52v15M252 52v15"/>'),
   };
   const DIBUJO = {
+    ojo: trazo('<path d="M2 12q10-14 20 0q-10 14-20 0z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
+    lapiz: trazo('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'),
+    campana: trazo('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'),
+    salir: trazo('<path d="M10 4H4v16h6M9 12h12M17 8l4 4-4 4"/>'),
+    lugar: trazo('<path d="M12 22Q5 14 5 9a7 7 0 0 1 14 0q0 5-7 13z"/><circle cx="12" cy="9" r="2.500"/>'),
+    sigue: trazo('<path d="M9 5l7 7-7 7"/>'), vuelve: trazo('<path d="M15 5l-7 7 7 7"/>'),
     mapa: trazo('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),
     candado: trazo('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     abierto: trazo('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.500-2"/>'),

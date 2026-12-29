@@ -66,6 +66,13 @@ dialog.hoja h2 { font-size: 22px; line-height: 1.2; margin: 0; }
 dialog.hoja h3 { font-size: 15px; margin: 20px 0 8px; color: var(--fg2); }
 dialog.hoja p { margin: 0 0 12px; color: var(--fg2); }
 @media (min-width: 900px) { dialog.hoja { margin: auto; border-bottom: 1px solid var(--line); border-radius: 22px; padding: 24px; } }
+/* Filas de ajustes: ícono, qué es, cómo está ahora */
+.filas { display: grid; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.filas button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px 8px 16px; border-radius: 0; background: transparent; text-align: left; font-size: 17px; }
+.filas button + button { border-top: 1px solid var(--divider); }
+.filas button:focus-visible { outline-offset: -4px; }
+.filas svg { width: 24px; height: 24px; flex: none; color: var(--acento); } .filas svg:last-child { width: 18px; height: 18px; color: var(--dim); }
+.filas span { flex: 1; min-width: 0; line-height: 1.25; } .filas small { display: block; font-size: 15px; font-weight: 500; color: var(--fg2); overflow-wrap: anywhere; }
 .pila { display: grid; gap: 12px; }
 .telefono { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 16px; border-radius: 14px;
   border: 1px solid var(--line); background: var(--hueco); color: var(--fg); text-decoration: none; font-weight: 700; }

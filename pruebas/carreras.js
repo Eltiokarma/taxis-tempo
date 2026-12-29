@@ -270,6 +270,9 @@ async function conTipo(tipo, X) {
   await tomar(c8, V[1]);
   r = await pedir('POST', '/mi-carrera/terminar', t[V[1]], { carreraId: c8, sinCliente: true });
   ok(T('el cliente no apareció: se cierra y queda libre'), r.s === 200 && r.b.libre === true, r);
+  r = await pedir('GET', '/mi-carrera/periodo?dias=7', t[V[1]]);
+  ok(T('su semana: siete días, sus horas y sus carreras'), r.s === 200 && r.b.dias.length === 7 && r.b.segundos === r.b.dias.reduce((n, d) => n + d.segundos, 0) && r.b.segundos > 0 && r.b.terminadas === r.b.dias[6].terminadas && r.b.sinCliente >= 1 && r.b.soltadas >= 1, r);
+  ok(T('30 días también; otro periodo es 400; la central no entra'), (await pedir('GET', '/mi-carrera/periodo?dias=30', t[V[1]])).b.dias?.length === 30 && (await pedir('GET', '/mi-carrera/periodo?dias=5', t[V[1]])).s === 400 && (await pedir('GET', '/mi-carrera/periodo')).s === 401);
   r = await pedir('GET', '/mi-carrera/hoy', t[V[1]]);
   ok(T('sus carreras de hoy: sólo las suyas, sin el lugar'), r.b.carreras?.[0]?.sinCliente === true && r.b.carreras.length === 1 && !JSON.stringify(r.b).includes('"lat"'), r.b);
 
@@ -387,7 +390,7 @@ async function conTipo(tipo, X) {
   ok('ruta: el `state` no trae `libre`', !!u && !('libre' in u) && !JSON.stringify(pr.ultimo('state')).includes('"libre"'));
   for (const [m, ruta, tk, b] of [['GET', '/admin/carreras', lr.token], ['POST', '/admin/carreras', lr.token, { ...CLIENTE, referencia: 'x' }],
     ['GET', '/admin/carreras/1/cercanos', lr.token], ['POST', '/admin/carreras/1/ofrecer', lr.token, { vehicleId: 'R-01' }], ['POST', '/admin/carreras/1/cancelar', lr.token, {}],
-    ['GET', '/mi-carrera', lc.token], ['POST', '/mi-carrera/recibida', lc.token, { ofertaId: 1 }], ['POST', '/mi-carrera/responder', lc.token, { ofertaId: 1, toma: true }],
+    ['GET', '/mi-carrera', lc.token], ['GET', '/mi-carrera/periodo?dias=7', lc.token], ['POST', '/mi-carrera/recibida', lc.token, { ofertaId: 1 }], ['POST', '/mi-carrera/responder', lc.token, { ofertaId: 1, toma: true }],
     ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/mi-carrera/paso', lc.token, { carreraId: 1, paso: 'llegue' }], ['POST', '/mi-carrera/soltar', lc.token, { carreraId: 1, motivo: 'otro' }], ['GET', '/mi-carrera/hoy', lc.token],
     ['GET', '/admin/lugares', lr.token], ['GET', '/admin/carreras/ajustes', lr.token], ['GET', '/admin/carreras/periodo', lr.token], ['POST', '/disponible', lc.token, { libre: true }]]) {
     ok(`ruta: ${m} ${ruta} es 404`, (await pedir(m, ruta, tk, b)).s === 404);

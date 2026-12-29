@@ -26,6 +26,10 @@ Todas se pueden deshacer. Las que conviene confirmar van primero.
 | La puerta dice «taxis tempo» con el reloj de Micros Tempo; adentro manda la marca de la empresa | Hermana, sin tapar a la empresa | `LOGOTIPO` en `project/carreras-comun.js` |
 | En la demo de internet el conductor aparece en Juliaca y no usa el GPS real | Se mira desde cualquier ciudad, y a lo lejos no hay carrera cercana | `DEMO_DESPACHO` en `project/conductor.html` |
 | La unidad ocupada en la demo no cambia nunca, y una está siempre ausente y otra sin señal | Para que se vean los cuatro estados | `herramientas/flota-despacho.js` |
+| El turno se ve como un letrero de techo: encendido es LIBRE, apagado es ocupado o ausente, con borde cortado es que no se sabe | Un objeto propio, no el reloj de Micros Tempo; sirve igual al taxi y al mototaxi, que sólo cambian de techo | `TECHOS` en `project/carreras-comun.js` |
+| El mapa del conductor arranca quieto y lo sigue; se mueve sólo si lo pide | En el soporte, un roce se lo llevaba a otro barrio | `soltarPlano` en `project/conductor.html` |
+| Al conductor se le dice qué ve de él la central, con lo que dejó y no contestó | Se lo van a reclamar: que tenga dónde mirarlo | `hojaVeo` en `project/conductor.html` |
+| En la demo no se cambia la contraseña desde Ajustes | Es la misma para todos: el primero dejaba afuera al resto | `FILAS.clave`, igual |
 
 ## Pendiente para el dueño del proyecto
 

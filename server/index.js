@@ -9329,6 +9329,7 @@ const central = rutaDelCreador ? montarCentral(app, {
 // Las reglas y los endpoints viven en server/carreras.js. Acá sólo se le
 // presta lo que es de este archivo.
 const carreras = montarCarreras(app, {
+  horasDe: (...a) => horasDe(...a),
   db, audit, requireDispatch, rutaObjetivo, companyOf, routeOf, vehicleOf,
   metrosEntre, coordenadaValida, units, duenoDe,
   usuarioDe: (req) => sessionUser(tokenDe(req)),
