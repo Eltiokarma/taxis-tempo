@@ -14,7 +14,7 @@
 //   node server/empresa.js alta EMP-15 "Transportes Santa Rosa" \
 //        --ruc 20123456789 --contacto "Juan Pérez 951..." \
 //        --ruta R-15 --nombre-ruta "Plaza ↔ Salida Cusco" \
-//        --despacho DESPACHO-15 --clave unaclavelarga
+//        --despacho DESPACHO-15 --clave unaclavelarga [--tipo ruta|taxi|mototaxi]
 //   node server/empresa.js despacho EMP-15 DESPACHO-15 otraclavelarga
 //   node server/empresa.js gerencia EMP-15 GERENTE-15 otraclavelarga [--ruta R-15]
 //   node server/empresa.js desactivar EMP-15
@@ -90,6 +90,7 @@ function listar() {
   for (const e of empresas) {
     console.log('');
     console.log(`${e.companyId}  ${e.name}${e.activa ? '' : '   [SUSPENDIDA]'}`);
+    if (e.tipo) console.log(`  Tipo      ${e.tipo}`);
     if (e.ruc) console.log(`  RUC       ${e.ruc}`);
     if (e.contacto) console.log(`  Contacto  ${e.contacto}`);
     console.log(`  Rutas     ${e.rutas.length
@@ -116,8 +117,10 @@ function alta() {
     nombreRuta: ops['nombre-ruta'],
     despacho: ops.despacho,
     clave: ops.clave,
+    tipo: ops.tipo,
   }));
   console.log(`Empresa creada: ${r.companyId} — ${r.name}`);
+  if (r.tipo) console.log(`  Tipo:         ${r.tipo}`);
   if (r.ruta) console.log(`  Ruta inicial: ${r.ruta}`);
   else console.log('  Sin rutas: hasta que tenga una, nadie de esta empresa va a poder conectarse.');
   if (r.usuario) console.log(`  Supervisor:   ${r.usuario}`);

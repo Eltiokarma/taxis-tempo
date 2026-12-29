@@ -10,6 +10,7 @@
 // un 400, una línea roja en la consola o un cartel en pantalla.
 
 const { hashPassword, idLimpio, idReservado } = require('./base');
+const { MODALIDADES, TIPO_INICIAL, tipoValido } = require('./modalidades');
 
 // El mismo mínimo que exige el panel de Despacho al fijar una contraseña
 const CLAVE_MINIMA = 6;
@@ -32,6 +33,7 @@ function listar(db) {
   return db.prepare('SELECT * FROM companies ORDER BY createdAt').all().map(e => ({
     companyId: e.companyId,
     name: e.name,
+    ...(e.tipo && e.tipo !== TIPO_INICIAL ? { tipo: e.tipo } : {}),
     tieneLogo: !!e.logo,
     iniciales: marca.iniciales(e.name),
     color: marca.colorDe(e.companyId),
@@ -94,6 +96,15 @@ function alta(db, datos = {}) {
     return { error: `Ya existe una empresa con el código ${companyId}` };
   }
 
+  // De ruta fija salvo que se diga otra cosa (server/modalidades.js)
+  const tipo = datos.tipo == null || datos.tipo === '' ? TIPO_INICIAL : datos.tipo;
+  if (!tipoValido(tipo)) {
+    return { error: `El tipo de empresa tiene que ser uno de: ${Object.keys(MODALIDADES).join(', ')}` };
+  }
+  if (tipo !== TIPO_INICIAL && !db.prepare('PRAGMA table_info(companies)').all().some(c => c.name === 'tipo')) {
+    return { error: 'Esta base es de una versión anterior: arranca el servidor una vez y vuelve a intentar' };
+  }
+
   // La ruta y la cuenta se validan ANTES de escribir nada: media alta —la
   // empresa creada y el supervisor no— es peor que ninguna.
   let ruta = null;
@@ -129,6 +140,7 @@ function alta(db, datos = {}) {
         String(datos.ruc || '').trim().slice(0, 20) || null,
         String(datos.contacto || '').trim().slice(0, 80) || null,
         ahora);
+    if (tipo !== TIPO_INICIAL) db.prepare('UPDATE companies SET tipo = ? WHERE companyId = ?').run(tipo, companyId);
 
     if (ruta) {
       db.prepare('INSERT INTO routes (routeId, name, targetGapMin, durationMin, companyId, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
@@ -144,7 +156,7 @@ function alta(db, datos = {}) {
     }
   })();
 
-  return { ok: true, companyId, name, ruta, usuario };
+  return { ok: true, companyId, name, ruta, usuario, ...(tipo !== TIPO_INICIAL ? { tipo } : {}) };
 }
 
 // ─── CUENTA SUPERVISORA ──────────────────────────────────────

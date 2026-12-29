@@ -21,6 +21,8 @@ const crypto = require('crypto');
 const { openDatabase, hashPassword, hashPasswordAsync, verifyPassword, verifyPasswordAsync, idLimpio, idReservado } = require('./base');
 const { montarPanelDelCreador } = require('./creador');
 const { montarCentral } = require('./central');
+const { montarCarreras } = require('./carreras');
+const { modalidadDe } = require('./modalidades');
 const marca = require('./marca');
 const respaldo = require('./respaldo');
 // Las llaves de arranque y la lista de las que ya no son secretas.
@@ -76,6 +78,9 @@ const CSP = [
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://maps.geoapify.com https://*.geoapify.com",
   "connect-src 'self' https: wss: ws:",
+  // La voz de una carrera es un audio `data:` (server/carreras.js). Sin esto
+  // cae en `default-src` y no suena: probado en Chromium.
+  "media-src 'self' data: blob:",
   "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -456,6 +461,10 @@ db.exec(`
     createdAt INTEGER NOT NULL
   )
 `);
+
+// Qué clase de empresa es (server/modalidades.js). Las que ya estaban son de
+// ruta fija, y para ellas no cambia nada.
+addColumnIfMissing('companies', 'tipo', "TEXT NOT NULL DEFAULT 'ruta'");
 
 // Avisos del nivel de arriba a una cooperativa (deuda, mantenimiento):
 // banner en su panel de Despacho hasta que alguien lo marque visto. Los
@@ -1834,7 +1843,9 @@ for (const a of ['login', 'login_bloqueado', 'login_empresa_inactiva', 'creador_
   CLASE_AUDIT[a] = 'acceso';
 for (const a of ['desvio', 'vuelta_parcial', 'entrada_tardia', 'gps_simulado', 'gps_sospechoso',
                  'salio_solo', 'relevo', 'cambio_combi', 'sos', 'sos_atendido', 'grabacion',
-                 'grabacion_pedida', 'grabacion_pedido_cancelado', 'aviso_visto', 'mensaje_a_central'])
+                 'grabacion_pedida', 'grabacion_pedido_cancelado', 'aviso_visto', 'mensaje_a_central',
+                 'carrera_creada', 'carrera_ofrecida', 'carrera_tomada', 'carrera_dejada', 'carrera_vencida',
+                 'carrera_retirada', 'carrera_cancelada', 'carrera_terminada'])
   CLASE_AUDIT[a] = 'operacion';
 // Lo interno del portal de la central, en bolsa aparte: el equipo escribe todos
 // los días, y en la misma bolsa le borraba al creador sus altas y sus claves
@@ -3581,6 +3592,7 @@ const salidas = new Map();   // vehicleId → hora del último «fuera»
 const canalDe = new Map();   // vehicleId → { canal, cuando }
 
 function fijarPresencia(vehicleId, routeId, estado) {
+  carreras.alCambiarPresencia(vehicleId, estado);
   if (estado === 'fuera') {
     salidas.set(vehicleId, Date.now());
     const u = units.get(vehicleId);
@@ -4211,6 +4223,7 @@ async function login(req, res) {
   }
   const ruta = user.routeId ? routeOf(user.routeId) : null;
   const empresa = companyOf(user.companyId);
+  const modalidad = modalidadDe(empresa?.tipo);
   res.json({
     token, unitId: user.unitId,
     // Cómo mostrarlo en pantalla: el alias si lo tiene, el nombre si no
@@ -4231,6 +4244,9 @@ async function login(req, res) {
     central: (empresa && empresa.telefonoCentral) || null,
     serenazgo: (empresa && empresa.telefonoSerenazgo) || null,
     supervisor: (user.role === 'dispatch' || user.role === 'manager') && !user.routeId,
+    // Taxi o mototaxi: con qué palabras y qué plazos trabaja su pantalla. Una
+    // empresa de ruta no recibe el campo.
+    ...(modalidad.despacha ? { modalidad } : {}),
     // La clave de las tiles del mapa. Vive en la variable de entorno
     // GEOAPIFY_API_KEY y llega a la app nativa por acá: la app no puede leer
     // /config.js (no es una página) y la clave no puede ir compilada en el
@@ -9304,6 +9320,40 @@ const central = rutaDelCreador ? montarCentral(app, {
   },
 }) : null;
 
+// ─── LAS CARRERAS (taxi y mototaxi) ──────────────────────────
+// Las reglas y los endpoints viven en server/carreras.js. Acá sólo se le
+// presta lo que es de este archivo.
+const carreras = montarCarreras(app, {
+  db, audit, requireDispatch, rutaObjetivo, companyOf, routeOf, vehicleOf,
+  metrosEntre, coordenadaValida, units, duenoDe,
+  usuarioDe: (req) => sessionUser(tokenDe(req)),
+  nombreDe: (personId) => {
+    const u = db.prepare('SELECT name, alias, driverName, unitId FROM users WHERE unitId = ?').get(personId);
+    return u ? displayName(u) : null;
+  },
+  medioValido: (...a) => medioValido(...a),   // se define más abajo
+  // ¿La unidad la maneja otro, este conductor fue relevado, o la reporta otro
+  // teléfono suyo? Las mismas tres preguntas que hace `POST /gps`.
+  tieneOtroElMando: (req, vehicleId, personId) =>
+    otroTieneElMando(vehicleId, personId) ||
+    (duenoDe.get(vehicleId)?.personId !== personId && esRelevado(vehicleId, personId)) ||
+    otroAparatoTieneElMando(vehicleId, personId, huellaToken(tokenDe(req))),
+  avisarPaneles: (...a) => avisarPaneles(...a),
+  // Sólo al que lleva la unidad: ni a los paneles ni al otro turno. No sirve
+  // `enviarPrivado`, que además le copia a la central y a toda persona
+  // asignada al vehículo, y esto lleva la voz.
+  enviarAlMando: (vehicleId, personId, payload) => {
+    const crudo = JSON.stringify(payload);
+    const elQueReporta = gpsOwner.get(vehicleId);
+    const soloEse = elQueReporta && elQueReporta.readyState === 1 && clients.get(elQueReporta) === personId;
+    for (const ws of soloEse ? [elQueReporta] : clients.keys()) {
+      if (ws.readyState !== 1 || clients.get(ws) !== personId || profiles.get(personId)?.vehicleId !== vehicleId) continue;
+      try { ws.send(crudo); } catch {}
+    }
+  },
+  emitirEstado: (routeId) => scheduleStateBroadcast(routeId, true),
+});
+
 // El estado de una ruta en CONTEOS, para la vista de todas juntas. Sin
 // códigos de combi, sin personas y sin posiciones: el operador del sistema
 // no mira choferes (ver el encabezado de central-datos.js). Reusa el último
@@ -11511,7 +11561,7 @@ function buildState(routeId, acumular) {
       vueltas: objetivo.vueltas, unidades: objetivo.unidades, dia: objetivo.dia,
       manual: ruta ? ruta.targetGapMin : 2,
     },
-    units: all,
+    units: carreras.conLibre(routeId, all),
     gaps: calculateGaps(enCadena, duracionVueltaMin(routeId, ruta), acumular ? anotarBrecha : null),
     // `totalOnRoute` cuenta la cadena: las confirmadas en ruta, incluidas
     // las que perdieron señal (la combi está en la calle igual, y sacarla
