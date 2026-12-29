@@ -27,7 +27,6 @@ const { openDatabase, hashPassword, hashPasswordAsync, verifyPassword, verifyPas
 const { montarPanelDelCreador } = require('./creador');
 const { montarCentral } = require('./central');
 const { montarCarreras } = require('./carreras');
-const { modalidadDe } = require('./modalidades');
 const marca = require('./marca');
 const respaldo = require('./respaldo');
 // Las llaves de arranque y la lista de las que ya no son secretas.
@@ -1851,7 +1850,7 @@ for (const a of ['desvio', 'vuelta_parcial', 'entrada_tardia', 'gps_simulado', '
                  'grabacion_pedida', 'grabacion_pedido_cancelado', 'aviso_visto', 'mensaje_a_central',
                  'carrera_creada', 'carrera_ofrecida', 'carrera_tomada', 'carrera_dejada', 'carrera_vencida',
                  'carrera_retirada', 'carrera_cancelada', 'carrera_terminada',
-                 'carrera_sigue_sola', 'carrera_frenada', 'carrera_reasignada', 'informe_carreras'])
+                 'carrera_sigue_sola', 'carrera_frenada', 'carrera_paso', 'carrera_soltada', 'lugar_guardado', 'lugar_borrado', 'carrera_ajustes', 'carrera_reasignada', 'informe_carreras'])
   CLASE_AUDIT[a] = 'operacion';
 // Lo interno del portal de la central, en bolsa aparte: el equipo escribe todos
 // los días, y en la misma bolsa le borraba al creador sus altas y sus claves
@@ -4229,7 +4228,7 @@ async function login(req, res) {
   }
   const ruta = user.routeId ? routeOf(user.routeId) : null;
   const empresa = companyOf(user.companyId);
-  const modalidad = modalidadDe(empresa?.tipo);
+  const modalidad = carreras.modalidadDeEmpresa(empresa?.companyId);
   res.json({
     token, unitId: user.unitId,
     // Cómo mostrarlo en pantalla: el alias si lo tiene, el nombre si no

@@ -66,7 +66,12 @@ async function empresa(id, tipo, letra, cuantas) {
   const raiz = fs.readFileSync(RAIZ + '/project/carreras-comun.css', 'utf8').split(':root {')[1].split('}')[0];
   const huerfanos = [...raiz.matchAll(/--([\w]+): (#[0-9A-F]{6})/gi)].filter(([, , c]) => c !== '#FFFFFF' && !dia.includes(c.toUpperCase())).map(x => x[1]);
   ok('los colores de carreras-comun.css salen del tema día', huerfanos.length === 0, huerfanos);
-  ok('ninguna de las dos pantallas usa el rojo reservado a emergencia', !['carreras.html', 'conductor.html', 'carreras-comun.css'].some(f => /ff2d55/i.test(fs.readFileSync(RAIZ + '/project/' + f, 'utf8'))));
+  const noche = fs.readFileSync(RAIZ + '/project/despacho.html', 'utf8').split('\n  night: {')[1].split('\n  },')[0].toUpperCase();
+  const css = fs.readFileSync(RAIZ + '/project/carreras-comun.css', 'utf8'), deNoche = css.split('[data-tema=noche] {')[1].split('}')[0];
+  const sueltos = [...deNoche.matchAll(/--([\w]+): (#[0-9A-F]{6})/gi)].filter(([, , c]) => !noche.includes(c.toUpperCase())).map(x => x[1]);
+  ok('y los de noche, del tema noche', sueltos.length === 0, sueltos);
+  const rojos = ['carreras.html', 'conductor.html', 'carreras-comun.css', 'carreras-comun.js'].flatMap(f => fs.readFileSync(RAIZ + '/project/' + f, 'utf8').split('\n').filter(l => /ff2d55/i.test(l)));
+  ok('el rojo de emergencia está en un solo lugar: el SOS de noche', rojos.length === 1 && /--sos: #ff2d55/i.test(rojos[0]), rojos);
 
   const nav = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium',
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=user-gesture-required'] });
@@ -95,12 +100,12 @@ async function empresa(id, tipo, letra, cuantas) {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (w.nextNode()) {
         const el = w.currentNode.parentElement, t = w.currentNode.textContent.trim();
-        if (!t || ['SCRIPT', 'STYLE'].includes(el.tagName) || !visible(el) || el.closest('.leaflet-container')) continue;
+        if (!t || ['SCRIPT', 'STYLE'].includes(el.tagName) || !visible(el) || el.closest('.leaflet-container, .rapidas')) continue;   // las respuestas rápidas se deslizan de costado
         if (parseFloat(getComputedStyle(el).fontSize) < 12) chicos.push(t.slice(0, 30));
         const g = document.createRange(); g.selectNodeContents(w.currentNode);
         for (const r of g.getClientRects()) if (r.width && (r.left < -1 || r.right > innerWidth + 1)) fuera.push(t.slice(0, 30));
       }
-      for (const el of document.querySelectorAll('button, input')) if (visible(el) && (el.type === 'checkbox' ? el.closest('label') : el).getBoundingClientRect().height < 44) dedos.push(el.textContent.trim().slice(0, 30));
+      for (const el of document.querySelectorAll('button, input, select, a.liso')) if (visible(el) && (el.type === 'checkbox' ? el.closest('label') : el).getBoundingClientRect().height < 44) dedos.push(el.textContent.trim().slice(0, 30));
       for (const el of document.querySelectorAll('button, h1, h2, .pantalla p')) if (visible(el) && el.scrollWidth > el.clientWidth + 2) cortados.push(el.textContent.trim().slice(0, 30));
       return { sobra: Math.max(0, document.documentElement.scrollWidth - innerWidth), chicos, fuera, dedos, cortados };
     });
@@ -211,7 +216,7 @@ async function empresa(id, tipo, letra, cuantas) {
     ok(T('sin confirmación del servidor dice «Avisando…», no «es tuya»'), /Avisando/.test(await c.innerText('#t-titulo')) && !await c.isVisible('#tomada') && !/\bEs tuya/.test(await c.innerText('body')), await c.innerText('body'));
     cortado = false;
     ok(T('cuando el servidor confirma, recién ahí es suya'), await hasta(() => c.isVisible('#tomada')));
-    ok(T('con el mapa, la referencia y el botón'), /Portón verde/.test(await c.innerText('#c-ref')) && await c.isVisible('#termine') && await c.isVisible('#mapa .marca-cliente'));
+    ok(T('con el mapa, la referencia y el botón'), /Portón verde/.test(await c.innerText('#c-ref')) && /Ya llegué/.test(await c.innerText('#avanzar')) && /google\.com\/maps\/dir.*-15\./.test(await c.getAttribute('#c-ir', 'href')) && await c.isVisible('#mapa .marca-cliente'));
     ok(T('la central ve que la tomó'), await seLee(k, '#paso', new RegExp(`${A} tomó la carrera`)));
     ok(T('y en el mapa pasó a ocupada'), await hasta(async () => (await vistos())[A].clase === 'ocupada'));
     await hasta(() => c.evaluate(() => [...document.querySelectorAll('#mapa img.leaflet-tile')].some(i => i.complete && i.naturalWidth > 1)), 4000);
@@ -223,12 +228,59 @@ async function empresa(id, tipo, letra, cuantas) {
     ok(T('sin red lo dice, y la carrera no se pierde de la vista'), await seLee(c, '#c-aviso', /Sin red/) && await c.isVisible('#tomada'));
     await c.context().setOffline(false);
     ok(T('vuelve la red: se pone al día sola'), await hasta(async () => !await c.isVisible('#c-aviso'), 15000));
-    await c.click('#termine');
+    // ── los pasos, y arrepentirse ──
+    const botonEn = async () => Math.round((await c.locator('#avanzar').boundingBox()).y), y0 = await botonEn();
+    await sleep(1300); await c.click('#avanzar');
+    ok(T('ya llegué: la central lo ve'), await seLee(k, '#paso', /espera al cliente/) && await seLee(c, '#avanzar', /Cliente a bordo/));
+    ok(T('un segundo toque seguido no salta un paso'), await c.isDisabled('#avanzar'));
+    await c.click('#c-volver');
+    ok(T('volver un paso, también en la central'), await seLee(c, '#avanzar', /Ya llegué/) && await seLee(k, '#paso', /va por el cliente/));
+    await sleep(1300); await c.click('#avanzar'); await seLee(c, '#avanzar', /Cliente a bordo/); await sleep(1300); await c.click('#avanzar');
+    ok(T('cliente a bordo'), await seLee(k, '#paso', /lleva al cliente/) && await seLee(c, '#avanzar', /Terminé la carrera/));
+    ok(T('el botón grande nunca se movió'), Math.abs(await botonEn() - y0) <= 1, [y0, await botonEn()]);
+
+    // ── hablarse ──
+    await k.click('[data-haz=escribirle]'); await k.fill('#m-texto', 'Te esperan en la puerta 2'); await k.press('#m-texto', 'Enter');
+    ok(T('un mensaje de la central aparece sobre la carrera'), await seLee(c, '#franjas', /puerta 2/));
+    await sleep(300); await foto(c, sello + '-conductor-7-mensaje');
+    await c.click('[data-franja=chat]');
+    ok(T('y queda en el hilo'), await seLee(c, '#m-hilo', /puerta 2/));
+    await c.click('#m-rapidas button >> nth=0');
+    ok(T('la respuesta de un toque llega a la central, y se ve que salió'), await seLee(k, '#m-hilo', /Ya voy saliendo/) && await hasta(async () => /Tú · .*✓\s+Ya voy/.test(await c.innerText('#m-hilo'))), await c.innerText('#m-hilo'));
+    { const b = await c.locator('#m-voz').boundingBox(); await c.mouse.move(b.x + 20, b.y + 20); await c.mouse.down(); await sleep(1500); await c.mouse.up(); }
+    ok(T('y la voz, apretando'), await hasta(() => k.isVisible('#m-hilo [data-oir]')));
+    await foto(c, sello + '-conductor-8-central'); await foto(k, sello + '-central-9-hilo');
+    await c.click('[data-tab=turno]'); await k.click('[data-lado=volver]'); if (anchoCentral < 900) await k.click('#nav [data-ver=carreras]');
+
+    // ── SOS ──
+    const perilla = async (hasta) => { const b = await c.locator('#sos').boundingBox(); await c.mouse.move(b.x + 30, b.y + 30); await c.mouse.down(); await c.mouse.move(b.x + 30 + (b.width - 74) * hasta, b.y + 30, { steps: 6 }); await c.mouse.up(); };
+    await c.click('#sos b'); await perilla(.6); await sleep(500);
+    ok(T('un toque o media pasada no manda un SOS'), !await c.isVisible('#alarma') && !await k.isVisible('#sosbarra'));
+    await c.route('**/sos', r => r.abort()); await c.evaluate(() => { window.__sos = RT.sendSos; RT.sendSos = async () => ({ ok: false }); });
+    await perilla(1);
+    ok(T('si no sale, lo dice y da a quién llamar'), await seLee(c, '#d-hoja', /El SOS no salió/) && await c.isVisible('#d-hoja a[href="tel:105"]') && !/Alerta enviada/.test(await c.innerText('body')));
+    await foto(c, sello + '-conductor-9-sos-no-salio');
+    await c.evaluate(() => { RT.sendSos = window.__sos; }); await c.click('[data-sosotravez]');
+    ok(T('enviada sólo cuando el servidor la recibió'), await seLee(c, '#d-titulo', /Alerta enviada/));
+    ok(T('en la central suena la barra roja con quién es'), await seLee(k, '#sosbarra', new RegExp(A + '.*pide ayuda')));
+    await foto(c, sello + '-conductor-10-sos'); await foto(k, sello + '-central-10-sos');
+    await c.click('[data-tipo=accidente]');
+    ok(T('el tipo llega después, sin pedir otro SOS'), await seLee(k, '#s-texto', /accidente/));
+    await sleep(900); await k.click('#s-visto');
+    ok(T('atendido: se calla la central y el conductor lo sabe'), await hasta(async () => !await k.isVisible('#sosbarra')) && await seLee(c, '#franjas', /vio tu SOS/));
+    await c.click('#franjas button >> text=Cerrar');
+
+    await c.click('#avanzar');
     ok(T('terminé: LIBRE otra vez'), await seLee(c, '#t-titulo', /^LIBRE$/));
     ok(T('la central se queda sin carreras abiertas'), await hasta(async () => !await k.locator('.abierta').count()));
 
     // ── pasa sola, y darle la carrera a otra ──
-    await tocarMapa(); await k.waitForSelector('#ref'); await k.fill('#ref', 'Puerta del hospital'); await k.click('[data-haz=sinvoz]');
+    await tocarMapa(); await k.waitForSelector('#ref'); await k.fill('#ref', 'Puerta del hospital');
+    await k.click('[data-haz=lugar]'); await k.fill('#lugar', 'Hospital'); await k.press('#lugar', 'Enter');
+    ok(T('el lugar queda guardado, sin perder la referencia'), await seLee(k, '#paso', /«Hospital» quedó guardado/) && (await k.inputValue('#ref')) === 'Puerta del hospital');
+    await k.click('[data-haz=nueva]'); await k.click('[data-lugar]');
+    ok(T('y la próxima vez es un toque'), await hasta(async () => (await k.inputValue('#ref')) === 'Hospital')); await k.fill('#ref', 'Puerta del hospital');
+    await k.click('[data-haz=sinvoz]');
     await k.waitForSelector(`.mandar[data-manda="${A}"]`);
     ok(T('de fábrica no pasa sola: lo elige la operadora'), !await k.isChecked('#sola'));
     await k.check('#sola');
@@ -245,19 +297,46 @@ async function empresa(id, tipo, letra, cuantas) {
     await c.waitForSelector('#oferta:not([hidden])');
     await (await deslizar(c, .7))();
     await hasta(() => c.isVisible('#tomada'));
+    await c.click('#c-problema'); await sleep(300); await foto(c, sello + '-conductor-11-no-puedo');
+    await c.click('[data-suelta=lejos]');
+    ok(T('el conductor la devuelve: la central lee por qué'), await seLee(k, '#paso', /ya no va: está muy lejos/) && await seLee(c, '#t-titulo', /^LIBRE$/), await k.innerText('#paso'));
+    await k.uncheck('#sola'); await k.locator(`.mandar[data-manda="${A}"]`).click();
+    await c.waitForSelector('#oferta:not([hidden])'); await (await deslizar(c, .7))(); await hasta(() => c.isVisible('#tomada'));
     await k.click('[data-haz=reasignar]');
     ok(T('dársela a otra: el conductor lo lee y queda LIBRE'), await seLee(c, '#t-aviso', /a otra unidad/) && await seLee(c, '#t-titulo', /^LIBRE$/));
     ok(T('y la carrera vuelve a la lista'), await seLee(k, '#paso', /ya no va/));
-    await k.uncheck('#sola'); await k.click('[data-haz=cancelar]');
+    await k.click('[data-haz=cancelar]');
 
     // ── el día ──
     await hasta(async () => !await k.locator('.abierta').count());
     await k.click('#dia');
-    ok(T('el resumen del día cuenta las dos'), await seLee(k, '#d-datos', /De 2 carreras, 1 terminadas, 1 canceladas/), await k.innerText('#d-datos'));
+    ok(T('el resumen del día cuenta las dos'), await seLee(k, '#d-datos', /2\s+carreras\s+1\s+terminadas\s+1\s+canceladas/), await k.innerText('#d-datos'));
     await foto(k, sello + '-central-8-dia');
+    await k.fill('#d-buscar', 'portón');
+    ok(T('y se busca por referencia'), await hasta(async () => await k.locator('#d-datos tbody').first().locator('tr').count() === 1));
     const [baja] = await Promise.all([k.waitForEvent('download'), k.click('#d-csv')]);
     ok(T('y baja la hoja'), /^carreras-\d{4}-\d\d-\d\d\.csv$/.test(baja.suggestedFilename()), baja.suggestedFilename());
     await k.click('#d-cerrar');
+
+    // ── programar, de noche, y buscar una unidad ──
+    await tocarMapa(); await k.waitForSelector('#ref'); await k.fill('#ref', 'Aeropuerto');
+    await k.fill('#para', await k.evaluate(() => new Date(Date.now() + 40 * 60_000).toTimeString().slice(0, 5))); await k.click('[data-haz=sinvoz]');
+    ok(T('una para más tarde dice su hora y queda aparte'), await seLee(k, '#paso', /Es para las \d\d:\d\d/) && await seLee(k, '#abiertas', /Programadas \(1\)/));
+    await k.click('[data-haz=nueva]'); await k.click('#ajustes'); await k.click('[data-op="tema:noche"]'); await foto(k, sello + '-central-11-ajustes'); await k.click('#d-hoja [data-cerrar]');
+    if (anchoCentral < 900) await k.click('#nav [data-ver=flota]');
+    await k.fill('#busca', B); await k.press('#busca', 'Enter');
+    ok(T('buscar una unidad abre su ficha'), await seLee(k, '#f-alto', new RegExp(B)));
+    await foto(k, sello + '-central-12-noche');
+    if (anchoCentral < 900) await k.click('#nav [data-ver=carreras]');
+    await k.click('.abierta'); await k.click('[data-haz=cancelar]'); await hasta(async () => !await k.locator('.abierta').count());
+    await c.click('[data-tab=hoy]');
+    ok(T('sus carreras de hoy: la que hizo y las que no'), await seLee(c, '#hoy', /Hoy hiciste 1 carrera[\s\S]*Portón verde/), await c.innerText('#hoy'));
+    await foto(c, sello + '-conductor-12-hoy'); await c.click('[data-tab=turno]');
+    await c.click('#turno [data-abre=ajustes]'); await c.click('[data-op="tema:noche"]'); await foto(c, sello + '-conductor-13-ajustes'); await c.click('#d-hoja [data-cerrar]'); await foto(c, sello + '-conductor-14-noche');
+    await sleep(300); await c.click('#ausente');
+    ok(T('ausente, y la central lo ve'), await seLee(c, '#t-titulo', /^AUSENTE$/) && await hasta(async () => (await vistos())[A].clase === 'ausente'));
+    await foto(c, sello + '-conductor-15-ausente');
+    await sleep(700); await c.click('#cambiar'); ok(T('y vuelve'), await seLee(c, '#t-titulo', /^LIBRE$/));
 
     // ── ocupado, y sin red en la pantalla grande ──
     await sleep(300); await c.click('#cambiar');
@@ -303,6 +382,44 @@ async function empresa(id, tipo, letra, cuantas) {
     ok('y con la sesión ya abierta también', await hasta(async () => k.url().endsWith('/despacho.html')), k.url());
     const c = await abrir('conductor.html', 360); await entrar(c, ruta.v[0]);
     ok('su chofer va a Prototipo.html', await hasta(async () => c.url().endsWith('/Prototipo.html')), c.url());
+    // ── la gerencia, en el celular y en la computadora ──
+    for (const [emp, ancho] of [[taxi, 1366], [moto, 360]]) {
+      const G = (n) => `gerencia ${ancho} · ${n}`;
+      const e = await abrir('empresa.html', ancho); await entrar(e, emp.central);
+      ok(G('la cuenta de la central no entra'), await seLee(e, '#ingreso .error', /es de la gerencia/));
+      await entrar(e, emp.id + '-G');
+      const sobra = () => e.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      const parte = async (p) => { await e.click(`[data-parte=${p}]`); await e.waitForFunction(() => !/^Cargando/.test(document.querySelector('#cuerpo').innerText)); };
+      ok(G('los números cuentan las carreras de hoy'), await seLee(e, '#cuerpo h2', /^\d+ carreras? en 7 días$/), await e.innerText('#cuerpo'));
+      const vistas = [];
+      for (const p of ['numeros', 'unidades', 'conductores', 'marca', 'reglas']) { await parte(p); vistas.push([p, await sobra()]); await e.screenshot({ path: `${SHOT}/gerencia-${p}-${ancho}.png`, fullPage: true }); }
+      ok(G('ninguna sección se sale de ancho'), vistas.every(x => x[1] <= 0), vistas);
+      // Una unidad y su conductor, y que entre con esos datos
+      await parte('unidades'); await e.fill('[name=vehicleId]', emp.id + '-9'); await e.click('#boton-fijo');
+      ok(G('agrega una unidad'), await seLee(e, '#cuerpo', new RegExp(emp.id + '-9 agregada')));
+      await parte('conductores'); await e.fill('[name=name]', 'Julia Mamani');
+      const quien = await e.inputValue('[name=unitId]');
+      ok(G('propone el usuario'), /^julia\.mamani\d*$/.test(quien), quien);
+      await e.fill('[name=unitId]', quien + ancho); await e.selectOption('[name=vehicleId]', emp.id + '-9'); await e.click('#boton-fijo');
+      await e.waitForSelector('#hoja[open] .clave'); const dado = await e.locator('.clave').allInnerTexts();
+      const nuevo = (await pedir('POST', '/auth/login', null, { user: dado[0], password: dado[1] })).b;
+      ok(G('el conductor entra con lo que se le entrega'), !!nuevo.token && nuevo.vehicleId === emp.id + '-9', nuevo);
+      await e.screenshot({ path: `${SHOT}/gerencia-entrega-${ancho}.png` }); await e.click('#hoja [data-cerrar]');
+      await e.click(`[data-baja="${dado[0]}"]`); await e.click('[data-hazbaja]');
+      ok(G('dar de baja pide confirmar y lo saca'), await hasta(async () => !(await e.innerText('#cuerpo')).includes(dado[0])) && !(await pedir('POST', '/auth/login', null, { user: dado[0], password: dado[1] })).b.token);
+      // Marca y reglas, y que la central las muestre
+      await parte('marca'); await e.fill('[name=name]', 'Rápidos del Sur'); await e.click('[data-color="#5B3FA6"]');
+      await e.setInputFiles('#archivo', RAIZ + '/project/icon-despacho-192.png');
+      ok(G('sube el logo'), await seLee(e, '#cuerpo', /Logo guardado/) && await e.isVisible('#logo-grande img'));
+      await e.click('#boton-fijo'); ok(G('guarda nombre y color'), await seLee(e, '#cuerpo', /Guardado\./) && await e.innerText('#empresa') === 'Rápidos del Sur');
+      await parte('reglas'); await e.click('[data-orden=llegada]'); await e.fill('[name=unidades]', 'móviles'); await e.fill('[name=unidad]', 'móvil'); await e.selectOption('[name=esperaSeg]', '30'); await e.click('#boton-fijo');
+      ok(G('guarda las reglas sin perder el color'), await seLee(e, '#cuerpo', /Guardado\./) && await hasta(async () => { const m = (await pedir('GET', '/admin/carreras/ajustes', (await login(emp.central)).token)).b.modalidad; return m.orden === 'llegada' && m.esperaSeg === 30 && m.unidades === 'móviles' && m.color === '#5B3FA6'; }));
+      const kg = await abrir('carreras.html', ancho); await entrar(kg, emp.central); await kg.waitForSelector('#app:not([hidden])');
+      ok(G('la central lo muestra'), await hasta(async () => await kg.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acento').trim()) === '#5B3FA6' && await kg.locator('.cabeza .logo img').count() === 1));
+      await e.evaluate(() => { localStorage.setItem('carreras_tema', 'noche'); }); await e.reload(); await e.waitForSelector('#cuerpo h2');
+      await e.screenshot({ path: `${SHOT}/gerencia-noche-${ancho}.png`, fullPage: true });
+      await e.context().close(); await kg.context().close();
+    }
     const c2 = await abrir('conductor.html', 360); await entrar(c2, taxi.central);
     ok('la cuenta de la central no entra como conductor', await seLee(c2, '#ingreso .error', /es de la central/));
     const k2 = await abrir('carreras.html', 360); await entrar(k2, taxi.v[0]);

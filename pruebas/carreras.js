@@ -247,6 +247,78 @@ async function conTipo(tipo, X) {
   ok(T('un conductor ajeno no responde ni confirma: 404'), (await pedir('POST', '/mi-carrera/responder', tAjena, { ofertaId: o3.ofertaId, toma: true })).s === 404 &&
     (await pedir('POST', '/mi-carrera/recibida', tAjena, { ofertaId: o3.ofertaId })).s === 404 && (await pedir('POST', '/mi-carrera/terminar', tAjena, { carreraId: c4 })).s === 404);
 
+  // ── los pasos, devolverla, y el cliente que no apareció ──
+  const paso = (v, carreraId, x) => pedir('POST', '/mi-carrera/paso', t[v], { carreraId, paso: x });
+  const c8 = (await crear()).b.carrera.id;
+  const tomar = async (cid, v) => responder(v, (await ofrecer(cid, v)).b.carrera.oferta.ofertaId, true);
+  await tomar(c8, V[1]);
+  r = await paso(V[1], c8, 'llegue');
+  const llego = r.b.carrera?.llegoEn;
+  ok(T('llegué: queda la hora y la central lo ve'), llego > 0 && await hasta(() => q1.ultimo('carrera_cambio')?.carrera.llegoEn === llego), r);
+  ok(T('repetirlo no cambia la hora'), (await paso(V[1], c8, 'llegue')).b.carrera?.llegoEn === llego);
+  ok(T('otra unidad no mueve sus pasos, ni una empresa ajena; un paso inventado es 400'), (await paso(V[2], c8, 'abordo')).s === 409 &&
+    (await pedir('POST', '/mi-carrera/paso', tAjena, { carreraId: c8, paso: 'abordo' })).s === 404 && (await paso(V[1], c8, 'volar')).s === 400);
+  await paso(V[1], c8, 'abordo');
+  r = await pedir('POST', '/mi-carrera/soltar', t[V[1]], { carreraId: c8, motivo: 'lejos' });
+  ok(T('con el cliente a bordo no se devuelve'), r.s === 409, r);
+  r = await paso(V[1], c8, 'voy');
+  ok(T('volver atrás borra las horas'), r.b.carrera?.llegoEn === null && r.b.carrera.abordoEn === null, r);
+  ok(T('devolverla sin motivo conocido es 400'), (await pedir('POST', '/mi-carrera/soltar', t[V[1]], { carreraId: c8, motivo: 'x' })).s === 400);
+  r = await pedir('POST', '/mi-carrera/soltar', t[V[1]], { carreraId: c8, motivo: 'mecanica' });
+  ok(T('por falla mecánica vuelve a la lista y la unidad queda ocupada'), r.s === 200 && r.b.libre === false && await hasta(() => { const x = q1.ultimo('carrera_cambio')?.carrera; return x.id === c8 && x.estado === 'pendiente' && /mec/i.test(x.motivoSoltada); }), [r, q1.ultimo('carrera_cambio')]);
+  await pedir('POST', '/disponible', t[V[1]], { libre: true });
+  await tomar(c8, V[1]);
+  r = await pedir('POST', '/mi-carrera/terminar', t[V[1]], { carreraId: c8, sinCliente: true });
+  ok(T('el cliente no apareció: se cierra y queda libre'), r.s === 200 && r.b.libre === true, r);
+  r = await pedir('GET', '/mi-carrera/hoy', t[V[1]]);
+  ok(T('sus carreras de hoy: sólo las suyas, sin el lugar'), r.b.carreras?.[0]?.sinCliente === true && r.b.carreras.length === 1 && !JSON.stringify(r.b).includes('"lat"'), r.b);
+
+  // ── lugares y programadas ──
+  r = await pedir('POST', '/admin/lugares', c1, { nombre: '  Hospital ', ...CLIENTE });
+  const lugarId = r.b.lugares?.[0]?.id;
+  ok(T('guardar un lugar'), r.s === 200 && r.b.lugares[0].nombre === 'Hospital', r);
+  ok(T('otra empresa no lo ve ni lo borra; un conductor tampoco'), (await pedir('GET', '/admin/lugares', ajena.token)).b.lugares.length === 0 && (await pedir('DELETE', '/admin/lugares/' + lugarId, ajena.token)).s === 404 && (await pedir('GET', '/admin/lugares', t[V[0]])).s === 403);
+  ok(T('sin nombre o sin lugar, 400; borrarlo'), (await pedir('POST', '/admin/lugares', c1, { nombre: '', ...CLIENTE })).s === 400 && (await pedir('POST', '/admin/lugares', c1, { nombre: 'x' })).s === 400 && (await pedir('DELETE', '/admin/lugares/' + lugarId, c1)).b.lugares.length === 0);
+  const para = Date.now() + 3600_000;
+  r = await crear({ paraEn: para });
+  ok(T('programada: guarda la hora; para la semana que viene, 400'), r.b.carrera?.paraEn === para && (await crear({ paraEn: Date.now() + 7 * 86400_000 })).s === 400, r);
+  await pedir('POST', `/admin/carreras/${r.b.carrera.id}/cancelar`, c1, {});
+
+  // ── cómo trabaja la empresa ──
+  const ger = (await login(id + '-G')).token;
+  ok(T('los ajustes no los cambia la central ni otra empresa'), (await pedir('POST', '/admin/carreras/ajustes', c1, { esperaSeg: 30 })).s === 403 && (await pedir('POST', '/admin/carreras/ajustes', t[V[0]], { esperaSeg: 30 })).s === 403);
+  ok(T('un color que no se lee o una espera absurda, 400'), (await pedir('POST', '/admin/carreras/ajustes', ger, { color: '#FFFF00' })).s === 400 && (await pedir('POST', '/admin/carreras/ajustes', ger, { esperaSeg: 2 })).s === 400);
+  await pedir('POST', '/admin/carreras/ajustes', ger, { esperaSeg: 45, unidad: 'móvil', unidades: 'móviles', color: '#0B6B33' });
+  const lg = (await login(id + '-C')).modalidad;
+  ok(T('la gerencia los cambia y rigen desde el próximo login'), lg.esperaSeg === 45 && lg.unidad === 'móvil' && lg.color === '#0B6B33' && lg.tipo === tipo, lg);
+  const c9 = (await crear()).b.carrera.id;
+  r = await ofrecer(c9, V[1]);
+  ok(T('y desde la próxima oferta'), r.b.carrera?.oferta.esperaMs === 45_000, r);
+  await pedir('POST', `/admin/carreras/${c9}/cancelar`, c1, {});
+  ok(T('sin tocar a la otra empresa'), (await login(otra + '-C')).modalidad.esperaSeg === MODALIDADES[tipo].esperaSeg);
+  // ── por orden de llegada ──
+  await pedir('POST', '/admin/carreras/ajustes', ger, { orden: 'llegada' });
+  const c10 = (await crear()).b.carrera.id;
+  const cola = async (id) => (await pedir('GET', `/admin/carreras/${id}/cercanos`, c1)).b.unidades.map(u => u.vehicleId);
+  const [P, Q] = await cola(c10);
+  for (const v of [P, Q]) await pedir('POST', '/disponible', t[v], { libre: false });
+  for (const v of [P, Q]) { await pedir('POST', '/disponible', t[v], { libre: true }); await new Promise(z => setTimeout(z, 20)); }
+  const antes = (await cola(c10)).filter(v => v === P || v === Q);
+  for (const v of [P, Q]) await pedir('POST', '/disponible', t[v], { libre: false });
+  for (const v of [Q, P]) { await pedir('POST', '/disponible', t[v], { libre: true }); await new Promise(z => setTimeout(z, 20)); }
+  const luego = (await cola(c10)).filter(v => v === P || v === Q);
+  ok(T('por orden de llegada va primero la que espera hace más, no la más cercana'), P && Q && antes[0] === P && luego[0] === Q, [antes, luego]);
+  await ofrecer(c10, Q);
+  await pedir('POST', '/mi-carrera/responder', t[Q], { ofertaId: (await pedir('GET', '/mi-carrera', t[Q])).b.oferta.ofertaId, toma: false });
+  const c11 = (await crear()).b.carrera.id;
+  ok(T('dejarla cuesta el turno'), (await cola(c11)).filter(v => v === P || v === Q)[0] === P);
+  for (const x of [c10, c11]) await pedir('POST', `/admin/carreras/${x}/cancelar`, c1, {});
+  ok(T('un orden inventado, 400'), (await pedir('POST', '/admin/carreras/ajustes', ger, { orden: 'suerte' })).s === 400);
+  await pedir('POST', '/admin/carreras/ajustes', ger, {});
+  r = await pedir('GET', '/admin/carreras/periodo?dias=7', ger);
+  ok(T('el periodo cuadra con el día, y no cuenta lo ajeno'), r.b.dias?.length === 7 && r.b.dias[6].total === (await pedir('GET', '/admin/carreras/dia', ger)).b.total && r.b.horas.reduce((a, b) => a + b) === r.b.total && (await pedir('GET', '/admin/carreras/periodo?dias=7', ajena.token)).b.total === (await pedir('GET', '/admin/carreras/dia', ajena.token)).b.total, r.b);
+  ok(T('un conductor no ve los números'), (await pedir('GET', '/admin/carreras/periodo', t[V[0]])).s === 403);
+
   // ── cancelar, desde los tres estados ──
   q0.limpiar();
   r = await pedir('POST', `/admin/carreras/${c4}/cancelar`, c1, {});
@@ -296,7 +368,7 @@ async function conTipo(tipo, X) {
   ok('modalidades: las que despachan traen los mismos campos', JSON.stringify(Object.keys(MODALIDADES.taxi)) === JSON.stringify(Object.keys(MODALIDADES.mototaxi)));
   ok('modalidades: un tipo raro no vale, y en la base cuenta como ruta', !tipoValido('__proto__') && !tipoValido('avion') && !tipoValido(null) && modalidadDe('avion').tipo === 'ruta');
   // Un `if` por tipo fuera de la tabla es el comienzo de dos programas
-  const sueltos = ['server/carreras.js', 'server/index.js', 'server/cooperativas.js', 'project/carreras.html', 'project/conductor.html', 'project/carreras-comun.js']
+  const sueltos = ['server/carreras.js', 'server/index.js', 'server/cooperativas.js', 'project/carreras.html', 'project/conductor.html', 'project/empresa.html', 'project/carreras-comun.js']
     .filter(f => fs.existsSync(RAIZ + '/' + f) && /===?\s*['"](moto)?taxi['"]/.test(fs.readFileSync(RAIZ + '/' + f, 'utf8')));
   ok('nada decide por el nombre del tipo fuera de modalidades.js', sueltos.length === 0, sueltos);
 
@@ -316,7 +388,8 @@ async function conTipo(tipo, X) {
   for (const [m, ruta, tk, b] of [['GET', '/admin/carreras', lr.token], ['POST', '/admin/carreras', lr.token, { ...CLIENTE, referencia: 'x' }],
     ['GET', '/admin/carreras/1/cercanos', lr.token], ['POST', '/admin/carreras/1/ofrecer', lr.token, { vehicleId: 'R-01' }], ['POST', '/admin/carreras/1/cancelar', lr.token, {}],
     ['GET', '/mi-carrera', lc.token], ['POST', '/mi-carrera/recibida', lc.token, { ofertaId: 1 }], ['POST', '/mi-carrera/responder', lc.token, { ofertaId: 1, toma: true }],
-    ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/disponible', lc.token, { libre: true }]]) {
+    ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/mi-carrera/paso', lc.token, { carreraId: 1, paso: 'llegue' }], ['POST', '/mi-carrera/soltar', lc.token, { carreraId: 1, motivo: 'otro' }], ['GET', '/mi-carrera/hoy', lc.token],
+    ['GET', '/admin/lugares', lr.token], ['GET', '/admin/carreras/ajustes', lr.token], ['GET', '/admin/carreras/periodo', lr.token], ['POST', '/disponible', lc.token, { libre: true }]]) {
     ok(`ruta: ${m} ${ruta} es 404`, (await pedir(m, ruta, tk, b)).s === 404);
   }
   pr.ws.terminate();
@@ -331,7 +404,7 @@ async function conTipo(tipo, X) {
 
   { const db = new Database(DB, { readonly: true });
     const clases = db.prepare("SELECT DISTINCT action, clase FROM audit WHERE action LIKE 'carrera_%'").all();
-    ok('todo queda en la Actividad, como operación del día', clases.length === 8 && clases.every(x => x.clase === 'operacion'), clases); db.close(); }
+    ok('todo queda en la Actividad, como operación del día', clases.length === 11 && clases.every(x => x.clase === 'operacion'), clases); db.close(); }
 })().catch(e => { ok('la suite corrió entera', false, e.stack); })
   .finally(async () => {
     if (servidor) await apagar('SIGTERM').catch(() => {});

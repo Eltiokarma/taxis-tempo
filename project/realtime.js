@@ -168,6 +168,9 @@
           // Despacho marcó atendido MI SOS (o el de mi combi): sólo llega al
           // que lo pidió y a los que van arriba, también al reconectar
           emit('sosatendido', msg);
+        } else if (msg.type === 'sos_abiertos') {
+          // A un panel, al conectar: los que nadie atendió todavía
+          emit('sosabiertos', msg.items || []);
         } else if (msg.type === 'chat_history') {
           emit('history', msg.items || []);
         } else if (msg.type === 'route_geometry') {
@@ -296,7 +299,9 @@
   function send(data) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(data));
+      return true;
     }
+    return false;   // sin socket no salió, y quien escribió tiene que saberlo
   }
 
   // ─── GPS ───────────────────────────────────────────────────
@@ -498,7 +503,7 @@
     ...(privado === 'persona' ? { personal: true } : {}),
   });
   function sendChat(text, privado) {
-    send({
+    return send({
       type: 'chat', text: String(text).slice(0, 500),
       ...aDestino(privado), timestamp: Date.now(),
     });
@@ -508,7 +513,7 @@
   // a todo el grupo y la guarda en el historial.
   function sendVoice(dataUrl, duration, privado) {
     if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:audio')) return;
-    send({ type: 'voice', data: dataUrl, duration, ...aDestino(privado), timestamp: Date.now() });
+    return send({ type: 'voice', data: dataUrl, duration, ...aDestino(privado), timestamp: Date.now() });
   }
 
   // El SOS, con confirmación: devuelve { ok, via, sosId } y `ok` quiere decir
@@ -757,6 +762,10 @@
     sendVoice,
     sendSos,
     sendSosTipo,
+    atenderSos: (sosId) => send({ type: 'sos_atender', sosId }),   // un panel lo marca visto
+    // De un panel: a una unidad, o a todas si no se dice a cuál
+    escribir: (texto, unidad) => send({ type: 'chat', text: String(texto).slice(0, 500), ...(unidad ? { to: unidad } : {}), timestamp: Date.now() }),
+    hablar: (data, duration, unidad) => send({ type: 'voice', data, duration, ...(unidad ? { to: unidad } : {}), timestamp: Date.now() }),
     setPresencia,
     setTrafico,
     olvidarSesion,

@@ -1,6 +1,7 @@
-/* Lo común de las dos pantallas del modo despacho: carreras.html (la central)
-   y conductor.html. Los colores son una copia del tema día de despacho.html;
-   la suite `carreras-ui` falla si alguno se separa. */
+/* Lo común de las tres pantallas del modo despacho: carreras.html (la central),
+   conductor.html y empresa.html (la gerencia). Los colores son una copia de los temas día y noche de
+   despacho.html; la suite `carreras-ui` falla si alguno se separa. Día es el de
+   fábrica: noche se elige, o entra sola con «Automática». */
 :root {
   --bg: #F7FAFD; --surface: #FFFFFF; --line: #C3D4E4; --divider: #E1E9F2; --hueco: #EDF2F8;
   --fg: #0B2239; --fg2: #2A4864; --dim: #41627F; --acento: #1668C4; --boton: #E3EDF7;
@@ -8,7 +9,29 @@
   --ambarTinta2: #6B4A00; --ambarFondo: #FDF6E4; --ambarBorde: #E4C88A;
   --rojoTinta: #5C0010; --rojoFondo: #FCEBEE; --rojoBorde: #E6BFC6;
   --azulTinta: #0A2E52; --azulFondo: #E7F0FB; --azulBorde: #C9DDF4;
-  --pinGris: #5A7591; --sobrePin: #FFFFFF;
+  --pinGris: #5A7591; --sobrePin: #FFFFFF; --campo: #FFFFFF;
+  /* Sólo para la emergencia */
+  --sos: #C2001D;
+  /* Pantalla entera de un color: de día llena, de noche oscura con la letra
+     encendida, para no encandilar */
+  --libreFondo: var(--verdeTinta); --libreTinta: #FFFFFF;
+  --ocupadoFondo: var(--ambarTinta2); --ocupadoTinta: #FFFFFF;
+  --quietoFondo: var(--fg); --quietoTinta: #FFFFFF;
+  color-scheme: light;
+}
+:root[data-tema=noche] {
+  --bg: #03060A; --surface: #0D1116; --line: #1C2836; --divider: #16222F; --hueco: #0A0F15;
+  --fg: #EAF4FF; --fg2: #C6D6E6; --dim: #8FA8C0; --acento: #2E9DFF; --boton: #1A222C;
+  --verdeTinta: #7DF06A; --verdeFondo: #08251A; --verdeBorde: #14512F;
+  --ambarTinta2: #C9A83A; --ambarFondo: #221900; --ambarBorde: #4A3800;
+  --rojoTinta: #FFD9E0; --rojoFondo: #2B0812; --rojoBorde: #5A1122;
+  --azulTinta: #D8ECFF; --azulFondo: #0E2A45; --azulBorde: #1D4570;
+  --pinGris: #63809D; --sobrePin: #03060A; --campo: #10161D;
+  --sos: #FF2D55;
+  --libreFondo: var(--verdeFondo); --libreTinta: var(--verdeTinta);
+  --ocupadoFondo: var(--ambarFondo); --ocupadoTinta: #FFD400;
+  --quietoFondo: var(--surface); --quietoTinta: var(--fg);
+  color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
@@ -19,13 +42,62 @@ button { cursor: pointer; border: 0; border-radius: 14px; padding: 0 18px; min-h
   background: var(--boton); font-weight: 700; touch-action: manipulation; }
 button:disabled { opacity: .55; cursor: default; }
 button:not(:disabled):active { transform: translateY(1px); }
-button.primario { background: var(--acento); color: #FFFFFF; }
+button.primario { background: var(--acento); color: var(--sobrePin); }
 :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
-input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: #FFFFFF; }
+input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--campo); }
 .titular { font-family: "Archivo Black", system-ui, sans-serif; font-weight: 400; }
 .dato { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 
-/* La puerta, igual en las dos */
+a.boton-liso, .liso { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px;
+  border-radius: 14px; background: var(--boton); color: var(--fg); font-weight: 700; text-decoration: none; }
+.redondo { width: 48px; min-width: 48px; padding: 0; border-radius: 24px; display: inline-grid; place-items: center; background: transparent; color: inherit; border: 2px solid currentColor; }
+.redondo svg { width: 24px; height: 24px; }
+.logo { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--fg); color: var(--bg); font: 400 17px/1 "Archivo Black", system-ui, sans-serif; }
+.logo img { width: 100%; height: 100%; object-fit: contain; background: #FFFFFF; }
+
+/* ─── Hojas: suben desde abajo en el celular, al centro en la computadora ─── */
+dialog.hoja { margin: auto auto 0; width: 100%; max-width: 520px; max-height: calc(100dvh - 40px); overflow-y: auto; border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 22px 22px 0 0; padding: 18px 18px max(20px, env(safe-area-inset-bottom)); background: var(--surface); color: var(--fg); }
+dialog.hoja::backdrop, #resumen::backdrop { background: rgba(3,6,10,.55); }
+dialog.hoja[open] { animation: sube .2s cubic-bezier(0,0,.2,1); }
+@keyframes sube { from { transform: translateY(32px); opacity: 0; } }
+dialog.hoja header { all: unset; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+dialog.hoja h2 { font-size: 22px; line-height: 1.2; margin: 0; }
+dialog.hoja h3 { font-size: 15px; margin: 20px 0 8px; color: var(--fg2); }
+dialog.hoja p { margin: 0 0 12px; color: var(--fg2); }
+@media (min-width: 900px) { dialog.hoja { margin: auto; border-bottom: 1px solid var(--line); border-radius: 22px; padding: 24px; } }
+.pila { display: grid; gap: 12px; }
+.telefono { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 16px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--hueco); color: var(--fg); text-decoration: none; font-weight: 700; }
+.telefono small { display: block; font-weight: 500; color: var(--fg2); font-size: 15px; }
+.telefono b { font-size: 26px; white-space: nowrap; }
+.opciones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--hueco); border: 1px solid var(--line); }
+.opciones button { background: transparent; padding: 0 6px; min-height: 46px; border-radius: 11px; font-size: 15px; }
+.opciones button[aria-pressed=true] { background: var(--acento); color: var(--sobrePin); }
+
+/* ─── La conversación con la central, igual en las dos ─── */
+.hilo { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; overscroll-behavior: contain; }
+.hilo .dia { align-self: center; font-size: 14px; color: var(--dim); font-weight: 600; }
+.globo { max-width: 86%; align-self: flex-start; background: var(--hueco); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.globo small { display: block; font-size: 14px; color: var(--fg2); font-weight: 600; margin-bottom: 2px; }
+.globo.mio { align-self: flex-end; background: var(--azulFondo); border-color: var(--azulBorde); color: var(--azulTinta); border-radius: 16px 16px 4px 16px; }
+.globo.mio small { color: inherit; }
+.globo.todos { background: var(--ambarFondo); border-color: var(--ambarBorde); }
+.globo.sos { background: var(--rojoFondo); border-color: var(--rojoBorde); color: var(--rojoTinta); } .globo.sos small { color: inherit; }
+.globo.falla { border-style: dashed; }
+.globo .oir { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; background: var(--acento); color: var(--sobrePin); border-radius: 24px; }
+.globo .oir svg { width: 24px; height: 24px; }
+.escribir { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--surface); }
+.escribir input { flex: 1; min-width: 0; border-radius: 26px; min-height: 52px; font-size: 17px; }
+.escribir button { flex: none; width: 52px; min-height: 52px; padding: 0; border-radius: 26px; display: grid; place-items: center; }
+.escribir button svg { width: 26px; height: 26px; }
+.apretar { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.apretar.grabando { background: var(--sos); color: var(--sobrePin); box-shadow: 0 0 0 6px var(--rojoBorde); }
+.grabando-texto { flex: 1; font-weight: 700; padding: 0 12px; }
+
+/* La puerta, igual en las tres */
+.logotipo { display: inline-flex; align-items: baseline; white-space: nowrap; font-weight: 600; font-size: 26px; line-height: 1.3; letter-spacing: .01em; }
+.logotipo svg { flex: none; width: .68em; height: .68em; margin: 0 .02em; align-self: center; transform: translateY(.09em); }
 .ingreso { min-height: 100%; display: grid; place-items: center; padding: 20px; }
 .ingreso form { width: 100%; max-width: 380px; display: grid; gap: 14px; }
 .ingreso h1 { font-size: 26px; line-height: 1.15; margin: 0 0 6px; }
@@ -36,16 +108,17 @@ input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-rad
 /* ─── La unidad en el mapa. Cuatro estados que se distinguen SIN color: por la
    forma del borde, por el dibujo y por si va llena o hueca. ─── */
 .uni { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; height: 30px; padding: 0 9px 0 7px;
-  font: 800 13px/1 "JetBrains Mono", ui-monospace, monospace; border: 2px solid; background: #FFFFFF; }
+  font: 800 13px/1 "JetBrains Mono", ui-monospace, monospace; border: 2px solid; background: var(--surface); }
 .uni svg { width: 18px; height: 18px; flex: none; }
-.uni.libre    { border-radius: 15px; background: var(--verdeTinta); border-color: #FFFFFF; color: #FFFFFF; box-shadow: 0 0 0 2px var(--verdeTinta); }
-.uni.ocupada  { border-radius: 3px;  background: var(--fg); border-color: var(--fg); color: #FFFFFF; }
+.uni.libre    { border-radius: 15px; background: var(--verdeTinta); border-color: var(--surface); color: var(--sobrePin); box-shadow: 0 0 0 2px var(--verdeTinta); }
+.uni.ocupada  { border-radius: 3px;  background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .uni.ausente  { border-radius: 3px;  border-style: dashed; border-color: var(--ambarTinta2); color: var(--ambarTinta2); }
 .uni.sinsenal { border-radius: 15px; border-style: dotted; border-color: var(--pinGris); color: var(--dim); }
 .uni.suena { outline: 4px solid var(--acento); outline-offset: 3px; animation: suena 1s ease-in-out infinite; }
 @keyframes suena { 50% { outline-color: transparent; } }
 .marca-unidad { width: 0 !important; height: 0 !important; }
 .marca-unidad .uni { position: absolute; transform: translate(-50%, -50%); }
+.marca-cliente .pin { fill: #1668C4; }
 .marca-cliente svg { display: block; filter: drop-shadow(0 3px 4px rgba(11,34,57,.35)); }
 .leaflet-container { background: var(--hueco); font: inherit; }
 .leaflet-control-attribution { font-size: 12px; }
@@ -56,3 +129,7 @@ input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-rad
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+::placeholder { color: var(--dim); opacity: 1; }
+/* Los controles del mapa vienen blancos de fábrica */
+:root[data-tema=noche] .leaflet-bar a, :root[data-tema=noche] .leaflet-control-attribution { background: var(--surface); color: var(--fg2); border-color: var(--line); }
+:root[data-tema=noche] .leaflet-control-attribution a { color: var(--acento); }

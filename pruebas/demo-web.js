@@ -87,7 +87,7 @@ async function lista(central, conductor) {
     const k = await abrir(1366, 768), c = await abrir(390, 800);
     if (!i) { await k.screenshot({ path: S + '/shots/demo-web/entrada-1366.png' }); await c.screenshot({ path: S + '/shots/demo-web/entrada-390.png', fullPage: true }); }
     await k.locator('a.ir:not(.otra)').nth(i).click(); await k.waitForSelector('[name=clave]');
-    await c.locator('a.ir.otra').nth(i).click(); await c.waitForSelector('[name=clave]');
+    await c.locator('a.ir.otra:not(.gerencia)').nth(i).click(); await c.waitForSelector('[name=clave]');
     ok(`${tipo}: el usuario ya viene puesto`, await c.inputValue('[name=usuario]') === u);
     for (const p of [k, c]) { await p.fill('[name=clave]', CLAVE); await p.click('form button'); }
     await c.click('#empezar');
@@ -95,13 +95,13 @@ async function lista(central, conductor) {
     const t = (await entrar(['DEMO-TAXI-CENTRAL', 'DEMO-MOTO-CENTRAL'][i])).token;
     const id = (await pedir('POST', '/admin/carreras', t, { lat: -15.4958, lng: -70.1322, referencia: 'plaza' })).b.carrera.id;
     ok(`${tipo}: es la más cercana`, await hasta(async () => (await pedir('GET', `/admin/carreras/${id}/cercanos`, t)).b.unidades[0]?.vehicleId === u, 15000));
-    await k.locator('.abierta').first().click();
+    await k.locator(`[data-abre="${id}"]`).click();
     await k.locator(`.mandar[data-manda="${u}"]`).click();
     await c.waitForSelector('#oferta:not([hidden])', { timeout: 10000 });
     await c.focus('#oferta'); await c.keyboard.press('ArrowRight');
     ok(`${tipo}: la toma, y la central lo ve`, await hasta(async () => await c.isVisible('#tomada') && (await pedir('GET', '/admin/carreras', t)).b.carreras.find(x => x.id === id)?.estado === 'tomada', 10000));
     await k.screenshot({ path: S + `/shots/demo-web/${tipo}-central.png` });
-    await c.click('#termine');
+    for (let i = 0; i < 3; i++) { await c.waitForTimeout(1400); await c.click('#avanzar'); }
     ok(`${tipo}: y la termina`, await hasta(async () => !(await pedir('GET', '/admin/carreras', t)).b.carreras.some(x => x.id === id), 10000));
     // Las que contestan solas, de verdad contestan
     const otra = (await pedir('POST', '/admin/carreras', t, { lat: -15.4958, lng: -70.1322, referencia: 'plaza' })).b.carrera.id;

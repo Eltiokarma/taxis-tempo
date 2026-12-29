@@ -5,85 +5,136 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F7FAFD">
 <title>Carreras</title>
+<link rel="manifest" href="manifest-carreras.json">
 <link rel="icon" href="icon-despacho-192.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@700;800&display=swap">
 <link rel="stylesheet" href="carreras-comun.css">
 <style>
-  /* La central. En la computadora, los pasos a la izquierda y el mapa al lado;
-     en el celular, el mapa arriba y los pasos al alcance del pulgar. */
-  #app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / 400px minmax(0, 1fr);
-    grid-template-areas: "cabeza cabeza" "panel mapa"; }
-  header { grid-area: cabeza; display: flex; align-items: center; gap: 10px 18px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  #leyenda { display: flex; gap: 14px; margin-left: auto; }
-  #leyenda > span { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--fg2); white-space: nowrap; }
+  /* La central. En la computadora, los pasos a la izquierda, el mapa al medio y
+     la flota a la derecha; en el celular, dos pantallas con el mapa arriba. */
+  html, body { overflow: hidden; }
+  #app { height: 100dvh; display: grid; grid-template: auto auto auto minmax(0, 1fr) / 380px minmax(0, 1fr) 340px;
+    grid-template-areas: "sos sos sos" "cabeza cabeza cabeza" "red red red" "panel mapa lado"; }
+  header.cabeza { grid-area: cabeza; display: flex; align-items: center; gap: 10px 14px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .cabeza .nombre { min-width: 0; line-height: 1.2; } .cabeza h1 { font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #vivo { font-size: 14px; font-weight: 700; color: var(--verdeTinta); } #vivo.no { color: var(--ambarTinta2); }
+  #leyenda { display: flex; gap: 4px; margin-left: auto; }
+  #leyenda button { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--fg2); white-space: nowrap; background: transparent; padding: 0 9px; min-height: 44px; }
+  #leyenda button[aria-pressed=true] { background: var(--azulFondo); color: var(--azulTinta); font-weight: 700; }
   #leyenda .uni { height: 26px; padding: 0 7px 0 5px; }
-  #salir, #dia { min-height: 44px; }
-  .sola { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
-  .sola input { width: 24px; min-height: 24px; height: 24px; flex: none; accent-color: var(--acento); }
-  #resumen { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; padding: 20px; color: var(--fg); }
-  #resumen::backdrop { background: rgba(11,34,57,.45); }
-  #resumen table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #d-datos { margin: 16px 0; }
-  #resumen th, #resumen td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--divider); font-size: 15px; }
-  #resumen th:first-child, #resumen td:first-child { text-align: left; }
-  #sinred { grid-column: 1 / -1; background: var(--ambarFondo); color: var(--ambarTinta2); border-bottom: 1px solid var(--ambarBorde); padding: 10px 20px; font-weight: 700; }
+  .cabeza > button { min-height: 44px; }
+  .cabeza .redondo { width: 44px; min-width: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+  #mudo { background: var(--ambarFondo); color: var(--ambarTinta2); border: 1px solid var(--ambarBorde); }
+  #sinred { grid-area: red; background: var(--ambarFondo); color: var(--ambarTinta2); border-bottom: 1px solid var(--ambarBorde); padding: 8px 16px; font-weight: 700; }
+  #sosbarra { grid-area: sos; background: var(--sos); color: var(--sobrePin); display: flex; align-items: center; gap: 8px 14px; padding: 10px 16px; font-weight: 700; font-size: 17px; }
+  #sosbarra .titular { font-size: 24px; } #sosbarra span { flex: 1; min-width: 0; }
+  #sosbarra button { background: var(--surface); color: var(--fg); }
   #mapa { grid-area: mapa; min-height: 0; z-index: 0; cursor: crosshair; }
-  #panel { grid-area: panel; overflow-y: auto; padding: 20px; background: var(--surface); border-right: 1px solid var(--line); }
+  .marca-sos { width: 0 !important; height: 0 !important; } .marca-sos b { position: absolute; transform: translate(-50%, -130%); background: var(--sos); color: var(--sobrePin); padding: 8px 12px; border-radius: 10px; white-space: nowrap; font-size: 15px; box-shadow: 0 0 0 3px var(--surface); }
+  .marca-otra span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px 13px 13px 3px; transform: rotate(-45deg); background: var(--surface); border: 3px solid var(--acento); }
+  .marca-otra.falta span { border-color: var(--ambarTinta2); background: var(--ambarFondo); }
+  #panel, #lado { overflow-y: auto; background: var(--surface); }
+  #panel { grid-area: panel; padding: 18px; border-right: 1px solid var(--line); }
+  #lado { grid-area: lado; border-left: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
   h2 { font-size: 22px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
-  h3 { font-size: 15px; margin: 28px 0 8px; color: var(--fg2); }
+  h3 { font-size: 15px; margin: 24px 0 8px; color: var(--fg2); }
   p { margin: 0 0 14px; color: var(--fg2); }
-  .pila { display: grid; gap: 12px; }
   .fila { display: flex; gap: 10px; } .fila > button { flex: 1; }
   .nota { border-radius: 12px; padding: 10px 14px; font-weight: 600; margin: 0 0 14px; }
   .nota.mal { background: var(--rojoFondo); color: var(--rojoTinta); border: 1px solid var(--rojoBorde); }
   .nota.ojo { background: var(--ambarFondo); color: var(--ambarTinta2); border: 1px solid var(--ambarBorde); }
   .nota.bien { background: var(--verdeFondo); color: var(--verdeTinta); border: 1px solid var(--verdeBorde); }
-  #hablar { width: 100%; min-height: 128px; border-radius: 20px; font-size: 20px; display: grid; place-items: center; align-content: center; gap: 6px;
-    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #hablar { width: 100%; min-height: 116px; border-radius: 20px; font-size: 20px; display: grid; place-items: center; align-content: center; gap: 6px; }
   #hablar svg { width: 40px; height: 40px; }
-  #hablar.grabando { background: var(--azulTinta); box-shadow: 0 0 0 8px var(--azulBorde); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips button { font-size: 15px; padding: 0 14px; min-height: 44px; border-radius: 22px; }
   .mandar { width: 100%; min-height: 60px; display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; gap: 0 12px; }
-  .mandar.primario { min-height: 84px; font-size: 20px; }
+  .mandar.primario { min-height: 80px; font-size: 20px; }
   .mandar small { font-size: 14px; font-weight: 500; grid-column: 1; }
   .mandar .dato { grid-column: 2; grid-row: 1 / span 2; font-size: 1.1em; }
+  .sola { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+  .sola input { width: 24px; min-height: 24px; height: 24px; flex: none; accent-color: var(--acento); }
   .segundos { font-size: 56px; line-height: 1; }
-  .abierta { width: 100%; min-height: 60px; text-align: left; background: var(--bg); border: 1px solid var(--line); display: grid; gap: 2px; padding: 10px 14px; margin-bottom: 8px; font-weight: 600; }
-  .abierta small { font-weight: 500; color: var(--fg2); font-size: 14px; }
+  .abierta { width: 100%; min-height: 60px; text-align: left; background: var(--bg); border: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 14px; margin-bottom: 8px; font-weight: 700; align-items: center; }
+  .abierta small { font-weight: 500; color: var(--fg2); font-size: 14px; overflow-wrap: anywhere; } .abierta .dato { grid-row: 1 / span 2; grid-column: 2; font-size: 14px; }
   .abierta.falta { background: var(--ambarFondo); border-color: var(--ambarBorde); color: var(--ambarTinta2); }
   .abierta.falta small { color: var(--ambarTinta2); }
   .abierta[aria-current=true] { outline: 2px solid var(--acento); }
+  .tramos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 14px; font-weight: 700; color: var(--dim); }
+  .tramos li { border-top: 5px solid var(--divider); padding-top: 6px; } .tramos .si { border-color: var(--verdeTinta); color: var(--verdeTinta); }
+
+  /* La flota y sus conversaciones: una sola lista */
+  .buscar { padding: 12px; border-bottom: 1px solid var(--line); flex: none; }
+  #flota { overflow-y: auto; flex: 1; }
+  .unidad { width: 100%; border-radius: 0; background: transparent; border-bottom: 1px solid var(--divider); min-height: 62px; padding: 8px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; align-items: center; text-align: left; }
+  .unidad .uni { grid-row: 1 / span 2; min-width: 84px; justify-content: center; }
+  .unidad b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .unidad small { grid-column: 2; font-weight: 500; font-size: 14px; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .unidad em, #nav em { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--ambarTinta2); color: var(--sobrePin); font: 800 13px/24px "JetBrains Mono", monospace; text-align: center; }
+  .unidad.sos { background: var(--rojoFondo); }
+  @media (hover: hover) { .unidad:hover, .abierta:hover { background: var(--hueco); } .unidad.sos:hover { background: var(--rojoFondo); } }
+  .ficha { padding: 12px; border-bottom: 1px solid var(--line); flex: none; display: grid; gap: 10px; }
+  .ficha .alto { display: flex; align-items: center; gap: 12px; } .ficha .alto h2 { margin: 0; font-size: 20px; }
+  .ficha p { margin: 0; font-size: 15px; } .ficha .fila button { font-size: 15px; padding: 0 8px; min-height: 44px; }
+  #lado .hilo { flex: 1; min-height: 0; } #lado .globo { font-size: 16px; }
+  .escribir > small { display: block; }
+  .vacio { margin: auto; text-align: center; padding: 16px; }
+  #nav { display: none; }
+  #resumen { width: min(860px, calc(100vw - 24px)); max-width: none; }
+  #resumen table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #d-datos { margin: 16px 0; }
+  #resumen th, #resumen td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--divider); font-size: 15px; vertical-align: top; }
+  #resumen th:first-child, #resumen td:first-child, #resumen .izq { text-align: left; }
+  .filtros { display: grid; grid-template-columns: 160px 1fr 180px; gap: 10px; align-items: end; } .filtros label { font-weight: 600; font-size: 14px; color: var(--fg2); }
+  select { font: inherit; color: inherit; width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--campo); }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 0 0 16px; } .cifras div { background: var(--hueco); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--fg2); } .cifras b { display: block; font-size: 26px; color: var(--fg); line-height: 1.15; }
+  .tecla { display: inline-block; min-width: 30px; text-align: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--hueco); font-weight: 800; }
+  .atajos { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin: 0; } .atajos dd { margin: 0; }
+
+  @media (max-width: 1179px) and (min-width: 900px) { #app { grid-template-columns: 330px minmax(0, 1fr) 290px; } #leyenda b { display: none; } }
   @media (max-width: 899px) {
-    #app { grid-template: auto auto 38dvh minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "cabeza" "aviso" "mapa" "panel"; }
-    #sinred { grid-area: aviso; padding: 8px 14px; }
-    header { flex-wrap: wrap; padding: 6px 14px; } header h1 { flex: 1; font-size: 15px; line-height: 1.15; white-space: normal; }
-    #leyenda { order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 4px; }
-    #leyenda > span { flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.1; }
-    #panel { border: 0; border-top: 1px solid var(--line); padding: 16px 14px 24px; }
-    h2 { font-size: 20px; } #hablar { min-height: 108px; }
+    #app { grid-template: auto auto auto 32dvh minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "sos" "cabeza" "red" "mapa" "abajo" "nav"; }
+    #sinred { padding: 6px 14px; font-size: 15px; }
+    header.cabeza { padding: 6px 12px; gap: 6px 8px; flex-wrap: wrap; } .cabeza > button { padding: 0 12px; } .cabeza h1 { font-size: 15px; line-height: 1.15; white-space: normal; } .cabeza .nombre { flex: 1; } .cabeza .logo { width: 38px; height: 38px; }
+    #leyenda { order: 9; flex: 1 0 100%; margin: 0; justify-content: space-between; gap: 0; }
+    #mudo { order: 1; flex: 1 0 100%; } #leyenda { order: 2; }
+    #leyenda button { flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.1; padding: 2px 4px; }
+    #panel, #lado { grid-area: abajo; border: 0; border-top: 1px solid var(--line); } #panel { padding: 14px 14px 20px; }
+    #lado { grid-row: mapa / abajo; }
+    #app[data-ver=carreras] #lado, #app[data-ver=flota] #panel, #app[data-ver=flota] #mapa { display: none; }
+    #nav { grid-area: nav; display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+    #nav button { border-radius: 0; background: transparent; min-height: 54px; color: var(--fg2); display: flex; align-items: center; justify-content: center; gap: 8px; } #nav svg { width: 22px; height: 22px; }
+    #nav button[aria-current=true] { color: var(--acento); box-shadow: inset 0 3px 0 var(--acento); }
+    h2 { font-size: 20px; } #hablar { min-height: 100px; }
+    #sosbarra { flex-wrap: wrap; } #sosbarra span { flex-basis: 60%; } #sosbarra button { flex: 1; }
+    .filtros { grid-template-columns: 1fr 1fr; } .filtros .ancho { grid-column: 1 / -1; } .solo-pc { display: none; }
   }
-  @media (min-width: 900px) { #sinred { position: fixed; left: 50%; transform: translateX(-50%); top: 72px; z-index: 5; border: 1px solid var(--ambarBorde); border-radius: 12px; } }
 </style>
 </head>
 <body>
 <main id="ingreso" class="ingreso" hidden></main>
-<div id="app" hidden>
-  <header>
-    <h1 class="titular" id="empresa"></h1>
-    <div id="leyenda"></div>
+<div id="app" data-ver="carreras" hidden>
+  <div id="sosbarra" role="alert" hidden><b class="titular">SOS</b><span id="s-texto"></span><button id="s-mapa">Ver en el mapa</button><button id="s-visto">Atendido</button></div>
+  <header class="cabeza">
+    <span id="logo"></span><div class="nombre"><h1 class="titular" id="empresa"></h1><span id="vivo" role="status"></span></div>
+    <div id="leyenda" role="group" aria-label="Ver sólo las unidades"></div>
+    <button id="mudo" hidden>Activar sonido</button>
     <button id="dia">El día</button>
-    <button id="salir">Salir</button>
+    <button class="redondo" id="ajustes" aria-label="Ajustes"></button>
   </header>
   <div id="sinred" role="status" hidden>Sin conexión. Lo que ves puede ser de hace un rato.</div>
   <section id="panel"><div id="paso" aria-live="polite"></div><div id="abiertas"></div></section>
   <div id="mapa"></div>
+  <section id="lado" aria-label="La flota y sus mensajes"></section>
+  <nav id="nav"><button data-ver="carreras"></button><button data-ver="flota"></button></nav>
 </div>
-<dialog id="resumen" aria-labelledby="d-titulo">
-  <h2 class="titular" id="d-titulo">Las carreras del día</h2>
-  <label>Día <input type="date" id="d-dia"></label>
+<dialog id="resumen" class="hoja" aria-labelledby="r-titulo">
+  <header><h2 class="titular" id="r-titulo">Las carreras del día</h2><button id="d-cerrar">Cerrar</button></header>
+  <div class="filtros"><label>Día <input type="date" id="d-dia"></label><label class="ancho">Buscar <input id="d-buscar" placeholder="Unidad, conductor o referencia" autocomplete="off"></label>
+  <label>Mostrar <select id="d-estado"><option value="">Todas</option><option value="terminada">Terminadas</option><option value="cancelada">Canceladas</option><option value="abierta">Abiertas</option><option value="sincliente">Sin cliente</option></select></label></div>
   <div id="d-datos"></div>
-  <div class="fila"><button class="primario" id="d-csv">Bajar para Excel</button><button id="d-cerrar">Cerrar</button></div>
+  <button class="primario" id="d-csv">Bajar para Excel</button>
 </dialog>
+<dialog class="hoja" id="d-hoja" aria-labelledby="d-titulo"><header><h2 class="titular" id="d-titulo"></h2><button data-cerrar>Cerrar</button></header><div id="d-cuerpo"></div></dialog>
+<audio id="voz" preload="auto"></audio>
 <script src="config.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="carreras-comun.js"></script>
@@ -94,7 +145,7 @@
 // cliente, mantiene apretado para hablar, y le manda la carrera a la unidad
 // más cercana. Quién está cerca, quién puede y cuándo se acaba el tiempo lo
 // decide el servidor (server/carreras.js); acá se dibuja.
-const { api, sesion, ingreso, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo } = window.Carreras;
+const { tema, grabando, apretarParaHablar, mensaje, globo, hora, hace, logo, SOS_TIPOS, api, sesion, ingreso, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo } = window.Carreras;
 const RT = window.RealtimeClient;
 const $ = (id) => document.getElementById(id);
 // La misma sesión que despacho.html: la cuenta es la misma
@@ -111,6 +162,12 @@ let borrador = '';               // la referencia que se está escribiendo
 let vozSinSubir = null;          // grabada y todavía sin llegar al servidor
 let nota = null;                 // { tipo, texto } arriba del paso
 let cercanos = null;             // la última lista, de `elegida`
+let lugares = [];                // los guardados de la empresa
+let paraEn = '';                 // «19:30» si la piden para después
+let guardandoLugar = false;
+let filtro = '', busca = '';     // qué unidades se ven en la lista
+let abierta = null;              // la conversación abierta: 'flota' o una unidad
+const AVISAR_ANTES_MS = 10 * 60_000;   // una programada pide que la manden
 
 const pedir = async (m, r, c) => {
   try { return await api(m, r, yo.token, c); }
@@ -131,7 +188,7 @@ function mostrarIngreso(aviso) {
   } });
 }
 function salir(aviso) {
-  RT.disconnect();
+  RT.disconnect(); apagarSos(); mensajes = []; saliendo = []; abierta = null; cerrarHojas();
   if (!aviso && yo) RT.logout(yo.token);
   guardada.borrar(); yo = null;
   mostrarIngreso(aviso);
@@ -150,17 +207,30 @@ async function abrir(d) {
   }
   modalidad = r.modalidad;
   $('ingreso').hidden = true; $('app').hidden = false;
+  if (d.modalidad && d.modalidad.color !== modalidad.color) { d.modalidad = modalidad; guardada.guardar(d); }
+  ponerColor(); $('app').dataset.ver = 'carreras';
+  $('logo').innerHTML = logo({ iniciales: (d.companyName || 'T').slice(0, 1).toUpperCase() });
+  api('GET', '/marca', d.token).then(x => { $('logo').innerHTML = logo(x.marca); if (x.marca.nombre) $('empresa').textContent = x.marca.nombre; }).catch(() => {});
+  pedir('GET', '/admin/lugares').then(x => { lugares = x.lugares; pintado = null; pintar(); }).catch(() => {});
   $('empresa').textContent = d.companyName || 'La central';
   document.title = 'Carreras · ' + (d.companyName || '');
   if (!mapa) {
     mapa = crearMapa($('mapa'));
     L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
     mapa.on('click', (ev) => ponerCliente(ev.latlng));
+    // La barra de SOS y la de «sin conexión» le cambian el alto
+    new ResizeObserver(() => mapa.invalidateSize({ animate: false })).observe($('mapa'));
   }
   recibirLista(r.carreras);
-  RT.on('state', (s) => { unidades = s.units; pintarUnidades(); });
+  RT.on('state', (s) => { unidades = s.units; pintarUnidades(); pintarLado(); });
+  RT.on('history', (items) => { mensajes = items.map(mensaje); empezarLeidos(); pintarLado(); });
+  RT.on('chat', alMensaje); RT.on('voice', alMensaje); RT.on('photo', alMensaje);
+  RT.on('sos', (m) => { alMensaje(m); entraSos(m, true); });
+  RT.on('sosabiertos', (items) => { for (const id of [...sos.keys()]) if (!items.some(x => x.sosId === id)) sos.delete(id); items.forEach(m => entraSos(m, true)); pintarSos(); });
+  RT.on('sostipo', (m) => { const x = sos.get(m.sosId); if (x) { x.sosTipo = m.tipo || m.sosTipo; pintarSos(); } const y = mensajes.find(z => z.tipo === 'sos' && z.id === m.sosId); if (y) { y.sosTipo = m.tipo || m.sosTipo; pintarLado(); } });
+  RT.on('sosatendido', (m) => { sos.delete(m.sosId); const y = mensajes.find(z => z.tipo === 'sos' && z.id === m.sosId); if (y) y.atendido = m.por; pintarSos(); pintarLado(); });
   RT.on('status', ({ connected }) => {
-    $('sinred').hidden = connected;
+    $('sinred').hidden = connected; $('vivo').textContent = connected ? '● En vivo' : 'Sin conexión'; $('vivo').className = connected ? '' : 'no';
     if (connected) refrescar();
   });
   RT.on('carrera', (m) => { if (m.type === 'carrera_cambio') recibir(m.carrera); });
@@ -179,9 +249,10 @@ function pintarUnidades() {
   const estan = new Set();
   for (const u of unidades) {
     const e = estadoDe(u); cuenta[e]++; estan.add(u.unitId);
+    if (filtro && e !== filtro) { estan.delete(u.unitId); continue; }
     const html = fichaUnidad(e, u.unitId, modalidad, suenan.has(u.unitId) ? 'suena' : '');
     let m = marcas.get(u.unitId);
-    if (!m) { m = marcaUnidad([u.lat, u.lng], html).addTo(mapa); marcas.set(u.unitId, m); }
+    if (!m) { m = marcaUnidad([u.lat, u.lng], html, true).addTo(mapa); m.on('click', () => { if (!grabando()) abrirConversacion(u.unitId); }); marcas.set(u.unitId, m); }
     else {
       m.setLatLng([u.lat, u.lng]);
       if (m.html !== html) m.setIcon(L.divIcon({ className: 'marca-unidad', html }));
@@ -189,24 +260,42 @@ function pintarUnidades() {
     m.html = html;
   }
   for (const [id, m] of marcas) if (!estan.has(id)) { m.remove(); marcas.delete(id); }
-  $('leyenda').innerHTML = Object.keys(ESTADOS).map(e =>
-    `<span title="${ESTADOS[e].varios}">${fichaUnidad(e, cuenta[e], modalidad)}<b style="font-weight:500">${ESTADOS[e].varios}</b></span>`).join('');
+  const ley = Object.keys(ESTADOS).map(e =>
+    `<button data-filtro="${e}" aria-pressed="${filtro === e}" title="Ver sólo: ${ESTADOS[e].varios}">${fichaUnidad(e, cuenta[e], modalidad)}<b style="font-weight:inherit">${ESTADOS[e].varios}</b></button>`).join('');
+  if ($('leyenda').html !== ley) { $('leyenda').innerHTML = ley; $('leyenda').html = ley; }
   if (!encuadrado && unidades.length) {
     encuadrado = true;
     mapa.fitBounds(L.latLngBounds(unidades.map(u => [u.lat, u.lng])).pad(.15), { maxZoom: 16 });
   }
 }
 function ponerCliente(donde) {
-  if (grabacion || subiendo) return;
-  elegida = null; cercanos = null; vozSinSubir = null; nota = null;
+  if (grabando() || subiendo) return;
+  elegida = null; guardandoLugar = false; cercanos = null; vozSinSubir = null; nota = null;
   punto = { lat: donde.lat, lng: donde.lng };
   pintar();
 }
 function pintarCliente() {
   const c = elegida != null && carreras.get(elegida);
   const donde = c || punto;
+  pintarOtras();
   if (!donde) { if (marca) { marca.remove(); marca = null; } return; }
   if (marca) marca.setLatLng(donde); else marca = marcaCliente(donde).addTo(mapa);
+}
+
+// Las demás carreras abiertas, para no perder ninguna de vista. Con el cliente
+// a bordo ya no está en ese lugar: se quita.
+const otras = new Map();
+function pintarOtras() {
+  const van = new Set();
+  for (const c of carreras.values()) {
+    if (c.id === elegida || c.abordoEn) continue;
+    van.add(c.id);
+    const clase = 'marca-otra ' + (c.estado === 'pendiente' ? 'falta' : '');
+    let m = otras.get(c.id);
+    if (!m) { m = L.marker(c, { zIndexOffset: 1000, keyboard: false }).addTo(mapa).on('click', () => elegir(c.id)); otras.set(c.id, m); }
+    if (m.clase !== clase) { m.clase = clase; m.setIcon(L.divIcon({ className: clase, iconSize: [26, 26], iconAnchor: [13, 28], html: '<span></span>' })); }
+  }
+  for (const [id, m] of otras) if (!van.has(id)) { m.remove(); otras.delete(id); }
 }
 
 // ─── LO QUE LLEGA ────────────────────────────────────────────
@@ -228,21 +317,23 @@ function recibirLista(lista, habia = []) {
   if (elegida != null && !carreras.has(elegida)) { elegida = null; cercanos = null; }
   pintar();
 }
-const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno', cancelada: 'la tuvo', reasignada: 'la soltó' };
+const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno', cancelada: 'la tuvo', reasignada: 'la soltó', soltada: 'la devolvió' };
 function recibir(c) {
   const antes = carreras.get(c.id);
   if (cerradas.has(c.id) || (antes && c.rev < antes.rev)) return;
   anotar(c);
+  // Volvió a la lista: se oye, porque la operadora puede estar en otra
+  if (antes && antes.estado !== 'pendiente' && c.estado === 'pendiente') tono([523, 392]);
   if (c.id === elegida) {
     if (!carreras.has(c.id)) {
-      nota = { tipo: 'ojo', texto: c.estado === 'cancelada' ? 'Carrera cancelada.' : `${c.vehicleId} terminó la carrera.` };
+      nota = { tipo: c.sinCliente ? 'ojo' : 'bien', texto: c.estado === 'cancelada' ? 'Carrera cancelada.' : c.sinCliente ? `${c.vehicleId} esperó y el cliente no apareció.` : `${c.vehicleId} terminó la carrera.` };
       elegida = null;
     } else if (antes && antes.estado === 'ofrecida' && c.estado === 'pendiente') {
       const ultimo = c.intentos[c.intentos.length - 1];
       nota = { tipo: 'ojo', texto: `${ultimo.vehicleId} ${CIERRE[ultimo.respuesta] || 'no la tomó'}. Mándala a la siguiente.` };
       cercanos = null;
     } else if (antes && antes.estado === 'tomada' && c.estado === 'pendiente') {
-      nota = { tipo: 'ojo', texto: `${antes.vehicleId} ya no va. Mándala a otra.` }; cercanos = null;
+      nota = { tipo: 'ojo', texto: `${antes.vehicleId} ya no va${c.motivoSoltada ? ': ' + c.motivoSoltada.toLowerCase() : ''}. Mándala a otra.` }; cercanos = null;
     } else if (antes && antes.oferta && c.oferta && antes.oferta.ofertaId !== c.oferta.ofertaId) {
       const ultimo = c.intentos[c.intentos.length - 1];
       nota = { tipo: 'ojo', texto: `${ultimo.vehicleId} ${CIERRE[ultimo.respuesta] || 'no la tomó'}. Pasó sola a ${c.oferta.vehicleId}.` };
@@ -250,7 +341,7 @@ function recibir(c) {
   }
   pintar();
 }
-function elegir(id) { elegida = id; punto = null; nota = null; cercanos = null; vozSinSubir = null; pintar(); const c = carreras.get(id); mapa.panTo(c); }
+function elegir(id) { ver('carreras'); elegida = id; guardandoLugar = false; punto = null; nota = null; cercanos = null; vozSinSubir = null; pintar(); const c = carreras.get(id); mapa.panTo(c); $('panel').scrollTop = 0; }
 
 // ─── EL PASO DE AHORA ────────────────────────────────────────
 // Se vuelve a escribir sólo cuando cambia de paso o de contenido: si no, cada
@@ -260,22 +351,25 @@ function pintar() {
   if (!yo || !mapa) return;
   pintarCliente(); pintarUnidades(); pintarAbiertas();
   const c = elegida != null ? carreras.get(elegida) : null;
-  const clave = JSON.stringify([elegida, c && c.estado, c && c.sola, c && c.oferta && [c.oferta.ofertaId, !!c.oferta.recibidaEn], !!punto, nota, cercanos, !!vozSinSubir, subiendo, c && c.conductor]);
+  const clave = JSON.stringify([elegida, c && c.estado, c && c.sola, c && c.oferta && [c.oferta.ofertaId, !!c.oferta.recibidaEn], !!punto, nota, cercanos, !!vozSinSubir, subiendo, c && c.conductor, c && [c.llegoEn, c.abordoEn, c.paraEn], guardandoLugar, lugares.length]);
   if (clave === pintado) return;
   pintado = clave;
   const caja = $('paso');
   const aviso = nota ? `<div class="nota ${nota.tipo}" role="status">${esc(nota.texto)}</div>` : '';
   if (!c && !punto) {
     caja.innerHTML = `${aviso}<h2 class="titular">Toca en el mapa dónde está el cliente</h2>
-      <p>Después le hablas al ${esc(modalidad.conductor)} y le mandas la carrera.</p>`;
+      <p>Después le hablas al ${esc(modalidad.conductor)} y le mandas la carrera.</p>
+      ${lugares.length ? `<h3>O elige un lugar guardado</h3><div class="chips">${lugares.map(l => `<button data-lugar="${l.id}">${esc(l.nombre)}</button>`).join('')}</div>` : ''}`;
   } else if (!c) pasoHablar(caja, aviso);
   else if (c.estado === 'pendiente') pasoMandar(caja, aviso, c);
   else if (c.estado === 'ofrecida') pasoEsperar(caja, aviso, c);
   else {
+    const t = (h, si, no) => `<li class="${h ? 'si' : ''}">${h ? si : no}${h ? `<br><span class="dato">${hora(h)}</span>` : ''}</li>`;
     caja.innerHTML = `${aviso}<div class="nota bien">${esc(c.vehicleId)} tomó la carrera</div>
-      <h2 class="titular">${esc(c.conductor)} va por el cliente</h2>
+      <h2 class="titular">${esc(c.conductor)} ${c.abordoEn ? 'lleva al cliente' : c.llegoEn ? 'espera al cliente' : 'va por el cliente'}</h2>
+      <ul class="tramos">${t(c.tomadaEn, 'Va en camino', '')}${t(c.llegoEn, 'Llegó', 'Falta llegar')}${t(c.abordoEn, 'A bordo', 'Falta subir')}</ul>
       ${c.referencia ? `<p>${esc(c.referencia)}</p>` : ''}
-      <div class="fila"><button class="primario" data-haz="nueva">Nueva carrera</button></div>
+      <div class="fila"><button class="primario" data-haz="nueva">Nueva carrera</button><button data-haz="escribirle">Escribirle</button></div>
       <div class="fila" style="margin-top:12px"><button data-haz="reasignar">Dársela a otra unidad</button><button data-haz="cancelar">Cancelar esta</button></div>`;
   }
 }
@@ -286,7 +380,11 @@ function pasoHablar(caja, aviso) {
       ${vozSinSubir ? `<button class="primario" data-haz="subir" ${subiendo ? 'disabled' : ''}>${subiendo ? 'Guardando…' : 'Reintentar'}</button>`
         : `<button class="primario" id="hablar" ${subiendo ? 'disabled' : ''}>${DIBUJO.microfono}<span>Mantén apretado para hablar</span></button>`}
       <div class="fila"><button data-haz="sinvoz">Seguir sin voz</button><button data-haz="nueva">Cambiar de lugar</button></div>
+      <label>¿Para más tarde? Pon la hora <input type="time" id="para" value="${esc(paraEn)}"></label>
+      ${guardandoLugar ? `<label>¿Cómo se llama este lugar? <input id="lugar" maxlength="40" autocomplete="off" placeholder="Hospital, terminal, mercado"></label><div class="fila"><button data-haz="guardarlugar">Guardar</button><button data-haz="nolugar">No guardar</button></div>` : '<button data-haz="lugar">Guardar este lugar</button>'}
     </div>`;
+  $('para').addEventListener('change', () => { paraEn = $('para').value; });
+  if ($('lugar')) { $('lugar').focus(); $('lugar').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') caja.querySelector('[data-haz=guardarlugar]').click(); }); }
   const ref = $('ref');
   ref.value = borrador;
   const sinVoz = caja.querySelector('[data-haz=sinvoz]');
@@ -294,23 +392,23 @@ function pasoHablar(caja, aviso) {
   ref.addEventListener('input', mirar); mirar();
   const b = $('hablar');
   if (!b) return;
-  b.addEventListener('pointerdown', (ev) => { if (ev.button) return; ev.preventDefault(); try { b.setPointerCapture(ev.pointerId); } catch {} empezarAGrabar(b); });
-  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, soltar);
-  b.addEventListener('keydown', (ev) => { if ((ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); if (!ev.repeat) empezarAGrabar(b); } });
-  b.addEventListener('keyup', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') soltar(); });
-  b.addEventListener('blur', soltar);
-  b.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  const cuenta = b.querySelector('span');
+  apretarParaHablar(b, { maxMs: VOZ_MAX_MS, sinMicro: 'O escribe la referencia y sigue sin voz.', alEstado: (t) => { cuenta.textContent = t; },
+    alFallar: (t) => { nota = { tipo: 'mal', texto: t }; pintado = null; pintar(); },
+    alListo: (data) => { vozSinSubir = data; subir(data); } });
 }
 function pasoMandar(caja, aviso, c) {
   if (!cercanos) { buscarCercanos(c.id); }
-  const lista = cercanos || [];
-  const boton = (u, i) => `<button class="mandar ${i ? '' : 'primario'}" data-manda="${esc(u.vehicleId)}">
-      <span>${i ? '' : 'Mandar a '}${esc(u.vehicleId)}</span><small>${esc(u.conductor)}${u.respuesta ? ' · ya ' + (CIERRE[u.respuesta] || 'la vio') : u.lejos ? ' · está lejos' : ''}</small>
+  const lista = cercanos || [], porTurno = modalidad.orden === 'llegada';
+  const boton = (u, i) => `<button class="mandar ${i ? '' : 'primario'}" data-manda="${esc(u.vehicleId)}" title="Atajo: ${i + 1}">
+      <span>${i ? '' : 'Mandar a '}${esc(u.vehicleId)}</span><small>${esc(u.conductor)}${u.respuesta ? ' · ya ' + (CIERRE[u.respuesta] || 'la vio') : u.lejos ? ' · está lejos' : porTurno && u.esperaDesde ? ` · espera hace ${hace(u.esperaDesde).replace('recién', 'poco')}` : ''}</small>
       <span class="dato">${distancia(u.distanciaM)}</span></button>`;
-  caja.innerHTML = `${aviso}<h2 class="titular">${!cercanos ? 'Buscando la más cercana…' : lista.length ? 'Mándala a la más cercana' : `Ahora no hay ${esc(modalidad.unidades)} libres`}</h2>
+  const luego = c.paraEn && c.paraEn - Date.now() > AVISAR_ANTES_MS;
+  caja.innerHTML = `${aviso}${c.paraEn ? `<div class="nota ${luego ? 'bien' : 'ojo'}">Es para las ${hora(c.paraEn)}${luego ? '. Te aviso 10 minutos antes.' : ''}</div>` : ''}${c.referencia ? `<p>${esc(c.referencia)}</p>` : ''}<h2 class="titular">${!cercanos ? 'Buscando quién está libre…' : lista.length ? (porTurno ? 'Mándala a la que le toca' : 'Mándala a la más cercana') : `Ahora no hay ${esc(modalidad.unidades)} libres`}</h2>
     ${cercanos && !lista.length ? '<p>La lista se actualiza sola apenas alguien se libere.</p>' : ''}
     <div class="pila">${lista.map(boton).join('')}
     <label class="sola"><input type="checkbox" id="sola" ${pasaSola ? 'checked' : ''}><span>Si no la toma, que pase sola a la siguiente</span></label>
+    <button data-haz="nueva">${luego ? 'Dejarla programada' : 'Dejarla para después'}</button>
     <div class="fila"><button data-haz="regrabar">Hablar de nuevo</button><button data-haz="cancelar">Cancelar</button></div></div>`;
 }
 function pasoEsperar(caja, aviso, c) {
@@ -334,17 +432,26 @@ function avanzar() {
 }
 setInterval(avanzar, 200);
 
+// Todas a la vista, por lo que piden: primero la que espera que alguien la
+// mande, después la que suena, y las que ya van. Con cuánto llevan ahí.
+const GRUPOS = [['falta', 'Falta mandarlas'], ['suena', 'Sonando'], ['camino', 'Van por el cliente'], ['abordo', 'Con el cliente'], ['luego', 'Programadas']];
+const grupoDe = (c) => c.estado === 'pendiente' ? (c.paraEn && c.paraEn - Date.now() > AVISAR_ANTES_MS ? 'luego' : 'falta') : c.estado === 'ofrecida' ? 'suena' : c.abordoEn ? 'abordo' : 'camino';
+const avisadas = new Set();
 function pintarAbiertas() {
-  const orden = { pendiente: 0, ofrecida: 1, tomada: 2 };
-  const lista = [...carreras.values()].sort((a, b) => orden[a.estado] - orden[b.estado] || b.id - a.id);
-  const que = (c) => c.estado === 'pendiente' ? (c.intentos.length ? 'Volvió: falta mandarla a otra' : 'Falta mandarla')
-    : c.estado === 'ofrecida' ? `Le suena a ${c.oferta.vehicleId}` : `${c.vehicleId} la tomó`;
-  const hora = (t) => new Date(t).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
-  const html = lista.length ? `<h3>Carreras abiertas (${lista.length})</h3>` + lista.map(c =>
-    `<button class="abierta ${c.estado === 'pendiente' ? 'falta' : ''}" data-abre="${c.id}" aria-current="${c.id === elegida}">
-      <span>${esc(que(c))}</span><small>${hora(c.creadaEn)}${c.referencia ? ' · ' + esc(c.referencia) : ''}</small></button>`).join('') : '';
+  const porGrupo = {};
+  for (const c of carreras.values()) (porGrupo[grupoDe(c)] ||= []).push(c);
+  for (const c of porGrupo.falta || []) if (c.paraEn && !avisadas.has(c.id)) { avisadas.add(c.id); if (Date.now() - c.creadaEn > 60_000) tono([659, 784, 659]); }
+  const que = (c, g) => g === 'falta' ? (c.motivoSoltada ? `Volvió: ${c.motivoSoltada.toLowerCase()}` : c.intentos.length ? 'Volvió: falta mandarla a otra' : 'Falta mandarla')
+    : g === 'suena' ? `Le suena a ${c.oferta.vehicleId}` : g === 'luego' ? `Para las ${hora(c.paraEn)}` : `${c.vehicleId} ${g === 'abordo' ? 'lo lleva' : c.llegoEn ? 'llegó y espera' : 'va en camino'}`;
+  const cuanto = (c, g) => g === 'falta' ? hace(c.paraEn || c.creadaEn) : g === 'suena' ? `${Math.ceil((plazos.get(c.oferta.ofertaId)?.restan() || 0) / 1000)} s` : g === 'luego' ? '' : hace(c.abordoEn || c.llegoEn || c.tomadaEn);
+  const html = carreras.size ? GRUPOS.filter(([g]) => porGrupo[g]).map(([g, t]) => `<h3>${t} (${porGrupo[g].length})</h3>` + porGrupo[g].sort((a, b) => (a.paraEn || a.id) - (b.paraEn || b.id)).map(c =>
+    `<button class="abierta ${g === 'falta' ? 'falta' : ''}" data-abre="${c.id}" aria-current="${c.id === elegida}">
+      <span>${esc(que(c, g))}</span><small>${hora(c.creadaEn)}${c.referencia ? ' · ' + esc(c.referencia) : ''}</small><span class="dato">${cuanto(c, g)}</span></button>`).join('')).join('')
+    : '<h3>Carreras abiertas</h3><p>Ninguna por ahora. Las que mandes se quedan aquí hasta que terminen.</p>';
   if ($('abiertas').html !== html) { $('abiertas').innerHTML = html; $('abiertas').html = html; }
+  pintarNav();
 }
+setInterval(() => { if (yo && mapa && !dedoAbajo) pintarAbiertas(); }, 1000);
 
 let buscando = false;
 async function buscarCercanos(id) {
@@ -378,20 +485,29 @@ $('panel').addEventListener('change', (ev) => {
 
 // ─── EL DÍA ──────────────────────────────────────────────────
 const duracion = (seg) => seg == null ? '—' : seg < 60 ? `${seg} s` : `${Math.floor(seg / 60)} min ${seg % 60} s`;
+let delDia = null;
 async function verDia(dia) {
-  const caja = $('d-datos');
-  caja.innerHTML = '<p role="status">Contando…</p>';
-  try {
-    const r = await pedir('GET', '/admin/carreras/dia' + (dia ? '?dia=' + dia : ''));
-    $('d-dia').value = r.dia;
-    caja.innerHTML = !r.total ? '<p>Ese día no hubo carreras.</p>' : `
-      <p>De ${r.total} carreras, <b>${r.terminadas} terminadas</b>, ${r.canceladas} canceladas y ${r.abiertas} abiertas.
-      ${r.tomadaEnSegMediana == null ? '' : `La mitad se tomó en ${duracion(r.tomadaEnSegMediana)} o menos.`}</p>
-      <table><thead><tr><th>Unidad</th><th>Terminó</th><th>Dejó</th><th>No contestó</th></tr></thead><tbody>
-      ${r.unidades.map(u => `<tr><td class="dato">${esc(u.vehicleId)}</td><td>${u.terminadas}</td><td>${u.dejadas}</td><td>${u.sinContestar}</td></tr>`).join('')}</tbody></table>`;
-  } catch (e) { caja.innerHTML = `<div class="nota mal">${esc(e.message)}</div>`; }
+  $('d-datos').innerHTML = '<p role="status">Contando…</p>';
+  try { delDia = await pedir('GET', '/admin/carreras/dia' + (dia ? '?dia=' + dia : '')); $('d-dia').value = delDia.dia; pintarDia(); }
+  catch (e) { $('d-datos').innerHTML = `<div class="nota mal">${esc(e.message)}</div>`; }
 }
-$('dia').addEventListener('click', () => { $('d-dia').value = ''; $('resumen').showModal(); verDia(); });
+const ESTADO_DIA = (c) => c.sinCliente ? 'Sin cliente' : { terminada: 'Terminada', cancelada: 'Cancelada', tomada: 'En curso', ofrecida: 'Sonando', pendiente: 'Por mandar' }[c.estado];
+function pintarDia() {
+  const r = delDia; if (!r) return;
+  if (!r.total) { $('d-datos').innerHTML = '<p>Ese día no hubo carreras.</p>'; return; }
+  const t = $('d-buscar').value.trim().toLowerCase(), e = $('d-estado').value;
+  const van = r.carreras.filter(c => (!t || [c.vehicleId, c.conductor, c.referencia].some(x => String(x || '').toLowerCase().includes(t)))
+    && (!e || (e === 'sincliente' ? c.sinCliente : e === 'abierta' ? !['terminada', 'cancelada'].includes(c.estado) : c.estado === e))).reverse();
+  $('d-datos').innerHTML = `
+    <div class="cifras"><div><b>${r.total}</b>${r.total === 1 ? 'carrera' : 'carreras'}</div><div><b>${r.terminadas}</b>terminadas</div>${r.sinCliente ? `<div><b>${r.sinCliente}</b>de ellas, sin cliente</div>` : ''}<div><b>${r.canceladas}</b>canceladas</div><div><b>${r.abiertas}</b>abiertas</div>
+    ${r.tomadaEnSegMediana == null ? '' : `<div><b>${duracion(r.tomadaEnSegMediana)}</b>o menos, la mitad en tomarse</div>`}</div>
+    ${van.length ? `<table><thead><tr><th>Hora</th><th class="izq">Referencia</th><th class="izq">Unidad</th><th class="izq">Cómo terminó</th></tr></thead><tbody>
+    ${van.slice(0, 300).map(c => `<tr><td class="dato">${hora(c.creadaEn)}</td><td class="izq">${esc(c.referencia || 'Por voz')}</td><td class="izq dato">${esc(c.vehicleId || '—')}</td><td class="izq">${ESTADO_DIA(c)}${c.duroMin != null ? ` · ${c.duroMin} min` : ''}</td></tr>`).join('')}</tbody></table>` : '<p>Ninguna con ese filtro.</p>'}
+    ${r.unidades.length ? `<h3>Por unidad</h3><table><thead><tr><th>Unidad</th><th>Terminó</th><th>Dejó</th><th>No contestó</th><th>Devolvió</th></tr></thead><tbody>
+    ${r.unidades.map(u => `<tr><td class="dato">${esc(u.vehicleId)}</td><td>${u.terminadas}</td><td>${u.dejadas}</td><td>${u.sinContestar}</td><td>${u.soltadas}</td></tr>`).join('')}</tbody></table>` : ''}`;
+}
+$('d-buscar').addEventListener('input', pintarDia); $('d-estado').addEventListener('change', pintarDia);
+$('dia').addEventListener('click', () => { $('d-dia').value = ''; $('d-buscar').value = ''; $('d-estado').value = ''; $('resumen').showModal(); verDia(); });
 $('d-dia').addEventListener('change', () => { if ($('d-dia').value) verDia($('d-dia').value); });
 $('d-cerrar').addEventListener('click', () => $('resumen').close());
 $('d-csv').addEventListener('click', async () => {
@@ -419,6 +535,7 @@ async function hacer(boton, fn) {
 $('panel').addEventListener('click', (ev) => {
   const b = ev.target.closest('button');
   if (!b || b.disabled) return;
+  if (b.dataset.lugar) { const l = lugares.find(x => x.id === Number(b.dataset.lugar)); if (l) { ponerCliente(l); if (!borrador) borrador = l.nombre; pintado = null; pintar(); mapa.setView(l, Math.max(16, mapa.getZoom())); } return; }
   if (b.dataset.abre) { elegir(Number(b.dataset.abre)); return; }
   if (b.dataset.manda) {
     const id = elegida;
@@ -427,7 +544,7 @@ $('panel').addEventListener('click', (ev) => {
   }
   const c = elegida != null && carreras.get(elegida);
   switch (b.dataset.haz) {
-    case 'nueva': elegida = null; punto = null; nota = null; vozSinSubir = null; borrador = ''; pintar(); break;
+    case 'nueva': elegida = null; paraEn = ''; guardandoLugar = false; punto = null; nota = null; vozSinSubir = null; borrador = ''; pintar(); break;
     case 'cancelar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {})).carrera); }); break;
     // Hablar de nuevo es otra carrera en el mismo lugar: la voz no se edita
     case 'regrabar': if (c) hacer(b, async () => {
@@ -437,57 +554,243 @@ $('panel').addEventListener('click', (ev) => {
     }); break;
     case 'frenar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/sola`, { sola: false })).carrera); }); break;
     case 'reasignar': if (c) hacer(b, async () => { recibir((await pedir('POST', `/admin/carreras/${c.id}/reasignar`, {})).carrera); }); break;
+    case 'escribirle': if (c && c.vehicleId) abrirConversacion(c.vehicleId); break;
+    case 'lugar': guardandoLugar = true; pintar(); break;
+    case 'nolugar': guardandoLugar = false; pintar(); break;
+    case 'guardarlugar': { const n = $('lugar').value.trim(); if (!n) { $('lugar').focus(); break; }
+      hacer(b, async () => { lugares = (await pedir('POST', '/admin/lugares', { ...punto, nombre: n })).lugares; guardandoLugar = false; if (!borrador) borrador = n; nota = { tipo: 'bien', texto: `«${n}» quedó guardado.` }; }); break; }
     case 'subir': subir(vozSinSubir); break;
     case 'sinvoz': subir(null); break;
   }
 });
-$('salir').addEventListener('click', () => salir());
-
-// ─── LA VOZ ──────────────────────────────────────────────────
-let grabacion = null, subiendo = false;
-async function empezarAGrabar(boton) {
-  if (grabacion || subiendo) return;
-  const g = grabacion = { suelto: false, trozos: [] };
-  const texto = boton.querySelector('span');
-  const fallar = (t) => { grabacion = null; nota = { tipo: 'mal', texto: t }; pintado = null; pintar(); };
-  if (!navigator.mediaDevices || !window.MediaRecorder) {
-    fallar('Este navegador no deja usar el micrófono aquí. Escribe la referencia y sigue sin voz.'); return;
+// ─── EN EL CELULAR, DOS PANTALLAS ────────────────────────────
+function ver(cual) { if ($('app').dataset.ver === cual) return; $('app').dataset.ver = cual; if (cual === 'carreras' && mapa) mapa.invalidateSize({ animate: false }); pintarNav(); if (cual === 'flota') pintarLado(); }
+const aLaVista = () => !document.hidden && ($('lado').offsetParent !== null);
+for (const b of document.querySelectorAll('#nav button')) { b.innerHTML = (b.dataset.ver === 'carreras' ? DIBUJO.lista : DIBUJO.globo) + '<span></span>'; b.addEventListener('click', () => ver(b.dataset.ver)); }
+function pintarNav() {
+  if (!yo) return;
+  const falta = [...carreras.values()].filter(c => grupoDe(c) === 'falta').length, leer = totalSinLeer();
+  for (const b of document.querySelectorAll('#nav button')) {
+    const es = b.dataset.ver === 'carreras', n = es ? falta : leer;
+    b.setAttribute('aria-current', $('app').dataset.ver === b.dataset.ver);
+    const html = `${es ? 'Carreras' : 'Flota'}${n ? ` <em>${n > 99 ? '99+' : n}</em>` : ''}`;
+    const s = b.querySelector('span'); if (s.html !== html) { s.innerHTML = html; s.html = html; }
   }
-  texto.textContent = 'Espera…';
-  let audio;
-  try { audio = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-  catch { fallar('No hay permiso para el micrófono. Actívalo en el navegador, o escribe la referencia y sigue sin voz.'); return; }
-  const apagar = () => audio.getTracks().forEach(t => t.stop());
-  if (g.suelto) { apagar(); fallar('Mantén apretado mientras hablas y suelta al terminar.'); return; }
-  const tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
-  let grabador;
-  try { grabador = new MediaRecorder(audio, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 24_000 }); grabador.start(); }
-  catch { apagar(); fallar('El micrófono no arrancó. Prueba de nuevo.'); return; }
-  const desde = performance.now();
-  boton.classList.add('grabando');
-  const reloj = setInterval(() => {
-    const queda = Math.max(0, VOZ_MAX_MS - (performance.now() - desde));
-    texto.textContent = `Habla. Quedan ${Math.ceil(queda / 1000)} s`;
-    if (!queda) soltar();
-  }, 100);
-  grabador.ondataavailable = (e) => { if (e.data.size) g.trozos.push(e.data); };
-  grabador.onstop = () => {
-    clearInterval(reloj); apagar(); grabacion = null;
-    if (performance.now() - desde < 600 || !g.trozos.length) { fallar('Quedó muy corta. Mantén apretado mientras hablas.'); return; }
-    const lector = new FileReader();
-    lector.onload = () => { vozSinSubir = lector.result; subir(vozSinSubir); };
-    lector.onerror = () => fallar('La grabación no se pudo leer. Prueba de nuevo.');
-    lector.readAsDataURL(new Blob(g.trozos, { type: grabador.mimeType || tipo }));
-  };
-  g.parar = () => { if (grabador.state === 'recording') grabador.stop(); };
+  if (!sos.size) { const t = (leer ? `(${leer}) ` : '') + 'Carreras · ' + $('empresa').textContent; if (document.title !== t) document.title = t; }
 }
-function soltar() { if (grabacion && !grabacion.suelto) { grabacion.suelto = true; if (grabacion.parar) grabacion.parar(); } else if (grabacion && grabacion.parar) grabacion.parar(); }
+
+// ─── LA FLOTA Y SUS MENSAJES ─────────────────────────────────
+let mensajes = [], saliendo = [];
+let leidos = {};                 // conversación → último mensaje visto, en este equipo
+const CLAVE = () => 'carreras_leidos_' + yo.unitId;
+const conQuien = (m) => m.para || (m.persona ? unidadDe(m.persona) : m.tipo === 'sos' ? m.unidad : 'flota') || 'flota';
+const unidadDe = (persona) => { const m = mensajes.find(x => x.de === persona && x.unidad); return m && m.unidad; };
+const mia = (m) => m.rol === 'dispatch' || m.rol === 'manager';
+function empezarLeidos() {
+  try { leidos = JSON.parse(localStorage.getItem(CLAVE()) || 'null'); } catch { leidos = null; }
+  // La primera vez en este equipo no se arranca con cien sin leer
+  if (!leidos) { leidos = { _: mensajes.reduce((n, m) => Math.max(n, m.id || 0), 0) }; guardarLeidos(); }
+}
+const guardarLeidos = () => { try { localStorage.setItem(CLAVE(), JSON.stringify(leidos)); } catch {} };
+const sinLeer = (con) => mensajes.filter(m => !mia(m) && conQuien(m) === con && m.id > Math.max(leidos._ || 0, leidos[con] || 0)).length;
+const totalSinLeer = () => mensajes.filter(m => !mia(m) && m.id > Math.max(leidos._ || 0, leidos[conQuien(m)] || 0)).length;
+function alMensaje(crudo) {
+  const m = mensaje(crudo);
+  if (mensajes.some(x => x.id === m.id)) return;
+  mensajes.push(m); if (mensajes.length > 600) mensajes.shift();
+  if (m.de === yo.unitId) {
+    const i = saliendo.findIndex(x => x.con === conQuien(m) && x.tipo === m.tipo && (m.tipo === 'voice' ? x.data === m.data : x.texto === m.texto));
+    if (i >= 0) saliendo.splice(i, 1);
+  } else if (!mia(m) && m.tipo !== 'sos') {
+    tono([880, 988]);
+    // Con la conversación abierta la voz suena sola, como la radio
+    if (m.tipo === 'voice' && conQuien(m) === abierta && aLaVista()) setTimeout(() => decir(m.data), 400);
+  }
+  pintarLado(); pintarNav();
+}
+function abrirConversacion(con) { abierta = con; ver('flota'); $('lado').html = null; pintarLado(); const t = $('m-texto'); if (t && matchMedia('(min-width: 900px)').matches) t.focus({ preventScroll: true }); }
+function cerrarConversacion() { abierta = null; $('lado').html = null; pintarLado(); }
+const carreraDe = (id) => [...carreras.values()].find(c => c.estado === 'tomada' ? c.vehicleId === id : c.oferta && c.oferta.vehicleId === id);
+function queHace(u) {
+  const c = carreraDe(u.unitId), e = estadoDe(u);
+  if (c && c.oferta) return 'Le está sonando una carrera';
+  const pasa = c ? (c.abordoEn ? `Con el cliente, ${hace(c.abordoEn)}` : c.llegoEn ? `Espera al cliente, ${hace(c.llegoEn)}` : `Va por el cliente, ${hace(c.tomadaEn)}`) : null;
+  if (e === 'sinsenal') return pasa ? pasa + ' · sin señal' : 'Sin señal';
+  return pasa || { libre: 'Libre', ocupada: 'Ocupada por su cuenta', ausente: 'Ausente' }[e];
+}
+function pintarLado() {
+  if (!yo || !mapa) return;
+  const caja = $('lado');
+  if (abierta) { pintarConversacion(caja); return; }
+  if (caja.vista !== 'lista') {
+    caja.vista = 'lista';
+    caja.innerHTML = `<div class="buscar"><input id="busca" type="search" aria-label="Buscar unidad o conductor" placeholder="Buscar unidad o conductor" autocomplete="off"></div><div id="flota"></div>`;
+    $('busca').value = busca; $('busca').addEventListener('input', () => { busca = $('busca').value; dedoAbajo = false; pintarLado(); });
+    $('busca').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { const b = $('flota').querySelector('[data-con]:not([data-con=flota])'); if (b) b.click(); } });
+  }
+  if (dedoAbajo) return;
+  const t = busca.trim().toLowerCase(), enSos = new Set([...sos.values()].map(x => x.vehicleId));
+  const ultimo = mensajes.filter(m => conQuien(m) === 'flota' && m.tipo !== 'sos').pop();
+  const van = unidades.filter(u => (!filtro || estadoDe(u) === filtro) && (!t || (u.unitId + ' ' + (u.driverName || '')).toLowerCase().includes(t)))
+    .map(u => ({ u, n: sinLeer(u.unitId), s: enSos.has(u.unitId) }))
+    .sort((a, b) => b.s - a.s || !!b.n - !!a.n || a.u.unitId.localeCompare(b.u.unitId, 'es', { numeric: true }));
+  const html = `${t || filtro ? '' : `<button class="unidad" data-con="flota"><span class="uni" style="border-color:var(--ambarTinta2);color:var(--ambarTinta2)">${DIBUJO.altavoz}</span><b>Hablarle a todos</b><small>${ultimo ? esc(ultimo.tipo === 'voice' ? 'Nota de voz' : ultimo.texto || '') : 'Un aviso que oye toda la flota'}</small></button>`}
+    ${van.map(({ u, n, s }) => `<button class="unidad ${s ? 'sos' : ''}" data-con="${esc(u.unitId)}">${fichaUnidad(estadoDe(u), u.unitId, modalidad)}<b>${esc(u.driverName || '')}</b><small>${s ? 'Pidió ayuda' : esc(queHace(u))}</small>${n ? `<em aria-label="${n} sin leer">${n}</em>` : ''}</button>`).join('')}
+    ${van.length ? '' : `<p class="vacio">${unidades.length ? 'Ninguna unidad con ese filtro.' : `Todavía no hay ${esc(modalidad.unidades)} en turno. Aparecen aquí cuando su conductor toca «Empezar turno».`}</p>`}`;
+  const f = $('flota'); if (f.html !== html) { const y = f.scrollTop; f.innerHTML = html; f.html = html; f.scrollTop = y; }
+}
+function pintarConversacion(caja) {
+  const todos = abierta === 'flota', u = unidades.find(x => x.unitId === abierta);
+  if (caja.vista !== abierta) {
+    caja.vista = abierta;
+    caja.innerHTML = `<div class="ficha" id="f-alto"></div><div class="hilo" id="m-hilo" role="log"></div>
+      <form class="escribir" id="m-form"><input id="m-texto" maxlength="500" autocomplete="off" aria-label="Mensaje" placeholder="${todos ? 'A toda la flota' : 'A ' + esc(abierta)}"><span class="grabando-texto" id="m-grabando" role="status" hidden></span>
+      <button type="button" id="m-voz" aria-label="Mantén apretado para hablar">${DIBUJO.microfono}</button><button class="primario" aria-label="Enviar">${DIBUJO.enviar}</button></form>`;
+    const estado = (t) => { if (!$('m-grabando')) return; $('m-grabando').hidden = !t; $('m-texto').hidden = !!t; $('m-grabando').textContent = t || ''; };
+    const con = abierta;
+    $('m-form').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('m-texto').value.trim(); if (t) { $('m-texto').value = ''; mandarA(con, { tipo: 'chat', texto: t }); } });
+    apretarParaHablar($('m-voz'), { maxMs: 30_000, alEstado: estado, alListo: (data, seg) => { estado(''); mandarA(con, { tipo: 'voice', data, seg }); }, alFallar: (t) => { estado(t); setTimeout(() => estado(''), 3500); } });
+  }
+  const p = elegida != null && carreras.get(elegida), puede = u && p && p.estado === 'pendiente' && estadoDe(u) === 'libre';
+  const alto = `<div class="alto"><button data-lado="volver" aria-label="Volver a la lista">← Flota</button><h2 class="titular">${todos ? 'A todos' : esc(abierta)}</h2></div>
+    ${todos ? '<p>Lo oye y lo lee cada conductor en turno.</p>' : u ? `<p><b>${esc(u.driverName || '')}</b><br>${esc(queHace(u))}${u.speed != null && !u.sinSenal ? ` · ${Math.round(u.speed)} km/h` : ''}</p>
+    <div class="fila"><button data-lado="mapa">Ver en el mapa</button>${puede ? `<button class="primario" data-lado="mandar">Mandarle la carrera</button>` : ''}</div>` : '<p>No está en turno. Lo lee cuando entre.</p>'}`;
+  if ($('f-alto').html !== alto && (!dedoAbajo || !$('f-alto').html)) { $('f-alto').innerHTML = alto; $('f-alto').html = alto; }
+  const h = $('m-hilo'), pegado = !h.html || h.scrollHeight - h.scrollTop - h.clientHeight < 80;
+  const html = mensajes.filter(m => conQuien(m) === abierta).slice(-80).map(m => globo(m, { mio: mia(m), quien: m.de === yo.unitId ? 'Tú' : m.nombre || m.de, extra: m.de === yo.unitId ? ' ✓' : '' })).join('')
+    + saliendo.map((m, i) => m.con !== abierta ? '' : globo({ ...m, id: 's' + i }, { mio: true, quien: 'Tú', extra: m.falla ? ' · no salió' : ' · enviando', clase: m.falla ? 'falla' : '' }) + (m.falla ? `<button data-otravez="${i}" style="align-self:flex-end">Mandar de nuevo</button>` : '')).join('');
+  if (h.html !== html || !h.firstChild) { h.innerHTML = html || `<p class="vacio">${todos ? 'Nada todavía. Lo que digas aquí le suena a toda la flota.' : 'Nada todavía. Aprieta el micrófono, habla y suelta: le suena solo.'}</p>`; h.html = html; if (pegado) h.scrollTop = h.scrollHeight; }
+  if (aLaVista()) { const n = mensajes.reduce((x, m) => conQuien(m) === abierta ? Math.max(x, m.id || 0) : x, 0); if (n > (leidos[abierta] || 0)) { leidos[abierta] = n; guardarLeidos(); pintarNav(); } }
+}
+function mandarA(con, m) { const mio = { ...m, con, en: Date.now(), falla: false }; saliendo.push(mio); insistir(mio); }
+function insistir(m) {
+  const a = m.con === 'flota' ? null : m.con;
+  m.falla = !(m.tipo === 'voice' ? RT.hablar(m.data, m.seg, a) : RT.escribir(m.texto, a));
+  if (!m.falla) setTimeout(() => { if (saliendo.includes(m)) { m.falla = true; pintarLado(); } }, 7000);
+  pintarLado(); const h = $('m-hilo'); if (h) h.scrollTop = h.scrollHeight;
+}
+$('lado').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.con) abrirConversacion(b.dataset.con);
+  if (b.dataset.otravez != null) { const m = saliendo[Number(b.dataset.otravez)]; if (m) insistir(m); }
+  if (b.dataset.oir != null) {
+    const id = b.dataset.oir, m = id.startsWith('s') ? saliendo[Number(id.slice(1))] : mensajes.find(x => String(x.id) === id); if (!m) return;
+    if (!m.data) try { m.data = (await pedir('GET', `/admin/mensajes/${m.id}/contenido`)).data; } catch (e) { b.textContent = e.status ? e.message : 'Sin conexión'; return; }
+    decir(m.data);
+  }
+  if (b.dataset.lado === 'volver') cerrarConversacion();
+  if (b.dataset.lado === 'mapa') irA(abierta);
+  if (b.dataset.lado === 'mandar') { const id = elegida, v = abierta; ver('carreras'); hacer(b, async () => { nota = null; recibir((await pedir('POST', `/admin/carreras/${id}/ofrecer`, { vehicleId: v, sola: pasaSola })).carrera); cerrarConversacion(); }); }
+});
+function irA(id) { const u = unidades.find(x => x.unitId === id); if (!u) return; ver('carreras'); filtro = ''; pintarUnidades(); mapa.setView([u.lat, u.lng], Math.max(16, mapa.getZoom())); }
+$('leyenda').addEventListener('click', (ev) => { const b = ev.target.closest('[data-filtro]'); if (!b) return; filtro = filtro === b.dataset.filtro ? '' : b.dataset.filtro; pintarUnidades(); if (abierta) cerrarConversacion(); else pintarLado(); });
+
+// ─── SOS ─────────────────────────────────────────────────────
+// Suena y parpadea hasta que alguien lo marca. El sonido de tres golpes es
+// sólo suyo: ningún otro aviso lo usa.
+const sos = new Map();
+const marcasSos = new Map();
+let sosDesde = 0, sosMostrado = null, sosAvisado = new Set();
+function entraSos(m, sonar) {
+  if (m.sosId == null) return;
+  sos.set(m.sosId, m); pintarSos(); pintarLado();
+  if (!sonar || sosAvisado.has(m.sosId)) return;
+  sosAvisado.add(m.sosId); alarma();
+  if (document.hidden && window.Notification && Notification.permission === 'granted') try { new Notification(`SOS de ${m.vehicleId || m.driverName}`, { body: 'Pide ayuda. Abre la central.', tag: 'sos-' + m.sosId, requireInteraction: true }); } catch {}
+}
+function pintarSos() {
+  const m = [...sos.values()][0];
+  $('sosbarra').hidden = !m;
+  for (const [id, x] of marcasSos) if (!sos.has(id)) { x.remove(); marcasSos.delete(id); }
+  if (!m) { sosMostrado = null; pintarMudo(); return; }
+  $('s-texto').textContent = `${m.vehicleId || ''} ${m.driverName || ''} pide ayuda${m.sosTipo ? ': ' + SOS_TIPOS[m.sosTipo].toLowerCase() : ''} · ${hora(m.timestamp)}${m.lat == null ? ' · sin posición' : ''}${sos.size > 1 ? ` · y ${sos.size - 1} más` : ''}`;
+  $('s-mapa').hidden = m.lat == null;
+  // Un segundo de espera por cada uno: el doble clic no cierra el que nadie leyó
+  if (sosMostrado !== m.sosId) { sosMostrado = m.sosId; $('s-visto').disabled = true; setTimeout(() => { $('s-visto').disabled = false; }, 1000); }
+  for (const x of sos.values()) if (x.lat != null && !marcasSos.has(x.sosId) && mapa) marcasSos.set(x.sosId, L.marker([x.lat, x.lng], { zIndexOffset: 3000, interactive: false, keyboard: false, icon: L.divIcon({ className: 'marca-sos', html: `<b>SOS ${esc(x.vehicleId || '')}</b>` }) }).addTo(mapa));
+  pintarMudo();
+}
+const alarma = () => tono([1175, 880, 1175]);
+setInterval(() => { if (!sos.size) return; alarma(); const m = [...sos.values()][0]; document.title = document.title.startsWith('SOS') ? 'Pide ayuda' : 'SOS ' + (m.vehicleId || ''); }, 2500);
+function apagarSos() { sos.clear(); sosAvisado.clear(); pintarSos(); }
+$('s-mapa').addEventListener('click', () => { const m = [...sos.values()][0]; if (m) { ver('carreras'); mapa.setView([m.lat, m.lng], 17); } });
+$('s-visto').addEventListener('click', () => {
+  const m = [...sos.values()][0]; if (!m) return;
+  if (!RT.atenderSos(m.sosId)) { $('s-texto').textContent = 'Sin conexión: no se pudo marcar. Llama al conductor.'; return; }
+  $('s-visto').disabled = true; setTimeout(() => { $('s-visto').disabled = false; }, 4000);   // lo saca de la barra el aviso del servidor
+});
+
+// ─── SONIDO, AJUSTES Y ATAJOS ────────────────────────────────
+let sonido = null, conSonido = (() => { try { return localStorage.getItem('carreras_sonido') !== '0'; } catch { return true; } })();
+const activarSonido = () => { try { sonido = sonido || new (window.AudioContext || window.webkitAudioContext)(); sonido.resume().then(pintarMudo).catch(() => {}); } catch {} };
+addEventListener('pointerdown', activarSonido, { capture: true }); addEventListener('keydown', activarSonido, { capture: true });
+function pintarMudo() { $('mudo').hidden = !!sonido && sonido.state === 'running'; }
+$('mudo').addEventListener('click', () => { activarSonido(); setTimeout(pintarMudo, 200); });
+function tono(notas) {
+  const esSos = notas.length === 3 && notas[0] === 1175;
+  if (!sonido || sonido.state !== 'running' || (!conSonido && !esSos)) return;   // el SOS suena siempre
+  notas.forEach((hz, i) => {
+    const t = sonido.currentTime + i * .16, o = sonido.createOscillator(), g = sonido.createGain();
+    o.type = esSos ? 'square' : 'sine'; o.frequency.value = hz;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .15);
+    o.connect(g).connect(sonido.destination); o.start(t); o.stop(t + .16);
+  });
+}
+function decir(audio) { if (!audio) return; const v = $('voz'); v.src = audio; v.play().catch((e) => console.warn('La voz no sonó: ' + e.message)); }
+function cerrarHojas() { for (const d of ['resumen', 'd-hoja']) if ($(d).open) $(d).close(); }
+$('ajustes').innerHTML = DIBUJO.ajustes;
+const op = (grupo, actual, lista) => `<div class="opciones" role="group">${lista.map(([v, t]) => `<button data-op="${grupo}:${v}" aria-pressed="${v === String(actual)}">${t}</button>`).join('')}</div>`;
+$('ajustes').addEventListener('click', () => {
+  $('d-titulo').textContent = 'Ajustes';
+  $('d-cuerpo').innerHTML = `<h3 style="margin-top:0">Pantalla</h3>${op('tema', tema.elegido, [['dia', 'Día'], ['noche', 'Noche'], ['auto', 'Automática']])}
+    <h3>Avisos</h3>${op('sonido', conSonido, [['true', 'Con sonido'], ['false', 'En silencio']])}<p style="margin:8px 0 0">El SOS suena siempre.</p>
+    ${window.Notification && Notification.permission === 'default' ? '<button data-notifica style="margin-top:10px">Avisarme un SOS con la ventana tapada</button>' : ''}
+    ${lugares.length ? `<h3>Lugares guardados</h3><div class="pila" style="gap:8px">${lugares.map(l => `<div class="fila" style="align-items:center"><span style="flex:1">${esc(l.nombre)}</span><button style="flex:none" data-borra="${l.id}">Borrar</button></div>`).join('')}</div>` : ''}
+    <div class="solo-pc"><h3>Atajos del teclado</h3><dl class="atajos">${[['N', 'Nueva carrera'], ['1 a 5', 'Mandar a la primera, segunda…'], ['Espacio', 'Hablar, con el botón de voz elegido'], ['/', 'Buscar una unidad'], ['Esc', 'Volver a la lista']].map(([t, d]) => `<dt><span class="tecla">${t}</span></dt><dd>${d}</dd>`).join('')}</dl></div>
+    ${yo.role === 'manager' ? '<a class="boton-liso" href="empresa.html" style="margin-top:16px;width:100%">Tu empresa: números, conductores y reglas</a>' : ''}
+    <button id="salir" style="margin-top:12px;width:100%">Salir de esta cuenta</button>`;
+  $('d-hoja').showModal();
+});
+$('d-hoja').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.cerrar !== undefined) $('d-hoja').close();
+  if (b.id === 'salir') { $('d-hoja').close(); salir(); }
+  if (b.dataset.notifica !== undefined) { try { await Notification.requestPermission(); } catch {} b.remove(); }
+  if (b.dataset.borra) {
+    if (b.textContent === 'Borrar') { b.textContent = '¿Seguro?'; setTimeout(() => { if (b.isConnected) b.textContent = 'Borrar'; }, 4000); return; }
+    try { lugares = (await pedir('DELETE', '/admin/lugares/' + b.dataset.borra)).lugares; b.parentElement.remove(); pintado = null; pintar(); } catch (e) { b.textContent = 'No se pudo'; }
+  }
+  if (b.dataset.op) {
+    const [g, v] = b.dataset.op.split(':');
+    if (g === 'tema') tema.elegir(v); else { conSonido = v === 'true'; try { localStorage.setItem('carreras_sonido', conSonido ? '1' : '0'); } catch {} tono([880, 988]); }
+    for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x === b);
+  }
+});
+// El color de la empresa tiñe lo que se toca. De noche no: ahí manda el que se
+// lee sobre negro. El servidor sólo acepta colores en los que se lee el blanco.
+function ponerColor() { const c = modalidad && modalidad.color; if (c && !tema.oscuro) document.documentElement.style.setProperty('--acento', c); else document.documentElement.style.removeProperty('--acento'); }
+addEventListener('tema', ponerColor);
+addEventListener('keydown', (ev) => {
+  if (!yo || $('app').hidden || document.querySelector('dialog[open]') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const escribe = /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName);
+  if (ev.key === 'Escape') { if (abierta) cerrarConversacion(); else if (escribe) ev.target.blur(); else if (punto || elegida != null) document.activeElement.blur(), elegida = null, punto = null, nota = null, pintar(); return; }
+  if (escribe) return;
+  if (ev.key === '/') { ev.preventDefault(); if (abierta) cerrarConversacion(); ver('flota'); $('busca').focus(); }
+  else if (ev.key.toLowerCase() === 'n') { elegida = null; punto = null; nota = null; borrador = ''; vozSinSubir = null; pintado = null; pintar(); }
+  else if (/^[1-5]$/.test(ev.key) && !ev.repeat) { const b = document.querySelectorAll('#paso .mandar')[Number(ev.key) - 1]; if (b) b.click(); }
+});
+// «19:30» es hoy, o mañana si ya pasó hace rato
+function aQueHora(t) { if (!t) return null; const [h, m] = t.split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0); if (d < Date.now() - 30 * 60_000) d.setDate(d.getDate() + 1); return Math.max(d.getTime(), Date.now()); }
+
+// ─── LA CARRERA SUBE ──────────────────────────────────────────
+let subiendo = false;
 async function subir(audio) {
   if (subiendo || !punto) return;
+  const para = aQueHora(paraEn);
   subiendo = true; nota = null; pintar();
   try {
-    const r = await api('POST', '/admin/carreras', yo.token, { ...punto, referencia: borrador.trim() || undefined, audio: audio || undefined }, 20_000);
-    vozSinSubir = null; punto = null; borrador = ''; cercanos = null;
+    const r = await api('POST', '/admin/carreras', yo.token, { ...punto, referencia: borrador.trim() || undefined, audio: audio || undefined, paraEn: para || undefined }, 20_000);
+    vozSinSubir = null; punto = null; borrador = ''; paraEn = ''; guardandoLugar = false; cercanos = null;
     elegida = r.carrera.id; anotar(r.carrera);
   } catch (e) {
     if (e.status === 401) { subiendo = false; salir('Tu sesión terminó. Entra de nuevo.'); return; }

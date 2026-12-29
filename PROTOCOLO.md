@@ -937,12 +937,16 @@ unidad. Las de ruta no reciben ninguno de los dos.
 | Pedido | Qué hace |
 |---|---|
 | `POST /admin/carreras` `{lat, lng, audio?, referencia?}` | Crea. Pide voz o referencia (140 letras). Voz de más de 700 000 caracteres: 413 |
+| … con `paraEn` (ms, hasta 48 h) | Programada: no se manda sola; la central la separa y avisa 10 min antes |
+| `GET` y `POST /admin/lugares` `{nombre, lat, lng}`, `DELETE /admin/lugares/:id` | Los lugares guardados de la empresa, hasta 60 |
+| `GET` y `POST /admin/carreras/ajustes` | Lo que la empresa cambió de su modalidad: `esperaSeg`, `radioM`, `intentos`, `unidad`, `unidades`, `color`, `orden` (`cerca` o `llegada`). Cambia sólo la gerencia de toda la empresa; lo que no se manda vuelve a lo de fábrica |
 | `GET /admin/carreras` | Las abiertas, y la `modalidad` |
 | `GET /admin/carreras/:id/cercanos` | Libres y con señal, por distancia recta. Las que ya contestaron ésta, al final |
 | `POST /admin/carreras/:id/ofrecer` `{vehicleId, sola?}` | La ofrece a una. Con `sola: true`, si la dejan o vence pasa sola a la siguiente cercana que no la vio, hasta `modalidad.intentos`. 409 con `motivo` si ya está sonando, tomada, o la unidad no puede |
 | `POST /admin/carreras/:id/sola` `{sola}` | Frena (o prende) lo anterior mientras suena |
 | `POST /admin/carreras/:id/reasignar` | Una tomada vuelve a pendiente; al conductor le llega `carrera_retirada` con motivo `reasignada` |
 | `POST /admin/carreras/:id/cancelar` | Desde pendiente, ofrecida o tomada |
+| `GET /admin/carreras/periodo?dias=7` | 1, 7 o 30 días: por día, por hora, por conductor y la espera típica |
 | `GET /admin/carreras/dia?dia=2026-12-31` | El resumen del día; con `/dia.csv`, la hoja |
 
 **Conductor** (contesta sólo quien tiene el mando de la unidad):
@@ -952,7 +956,10 @@ unidad. Las de ruta no reciben ninguno de los dos.
 | `GET /mi-carrera` | La verdad completa: `mando`, `libre`, `oferta`, `carrera`. Se pide al abrir y cada vez que vuelve la red |
 | `POST /mi-carrera/recibida` `{ofertaId}` | Le llegó al teléfono |
 | `POST /mi-carrera/responder` `{ofertaId, toma}` | Repetirlo no lo repite. Tarde: 409 con `motivo` |
-| `POST /mi-carrera/terminar` `{carreraId?}` | Cierra la tomada y queda libre |
+| `POST /mi-carrera/paso` `{carreraId, paso}` | `voy`, `llegue` o `abordo`: adónde quedar, no «el siguiente». Repetirlo no avanza dos veces, y volver atrás borra las horas |
+| `POST /mi-carrera/soltar` `{carreraId, motivo}` | `mecanica`, `lejos` u `otro`. Vuelve a la central con el motivo. Con el cliente a bordo, 409 |
+| `POST /mi-carrera/terminar` `{carreraId?, sinCliente?}` | Cierra la tomada y queda libre. `sinCliente`: llegó y no apareció |
+| `GET /mi-carrera/hoy` | Las suyas del día, sin la posición |
 | `POST /disponible` `{libre}` | Ocupado o libre a mano |
 
 **WebSocket.** Al conductor con el mando: `carrera_oferta` (con la voz y

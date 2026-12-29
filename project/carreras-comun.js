@@ -12,6 +12,29 @@
   // eso este archivo se carga ANTES que realtime.js.
   if (!window.REALTIME_SERVER_URL) window.REALTIME_SERVER_URL = location.origin.replace(/^http/, 'ws');
 
+  // ─── Día, noche o automática ───────────────────────────────
+  // La misma regla que Prototipo.html: día de fábrica; automática es noche de
+  // 18:30 a 5:30. El cambio es de un golpe: una letra a medio aclarar no se lee.
+  const TEMAS = ['dia', 'noche', 'auto'];
+  const tema = {
+    get elegido() { try { const t = localStorage.getItem('carreras_tema'); return TEMAS.includes(t) ? t : 'dia'; } catch { return 'dia'; } },
+    get oscuro() {
+      if (this.elegido !== 'auto') return this.elegido === 'noche';
+      const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+      return m >= 18 * 60 + 30 || m < 5 * 60 + 30;
+    },
+    elegir(t) { try { localStorage.setItem('carreras_tema', t); } catch {} this.poner(); },
+    poner() {
+      const o = this.oscuro;
+      if ((document.documentElement.dataset.tema === 'noche') === o && this.puesto) return;
+      this.puesto = true;
+      if (o) document.documentElement.dataset.tema = 'noche'; else delete document.documentElement.dataset.tema;
+      const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = o ? '#03060A' : '#F7FAFD';
+      dispatchEvent(new Event('tema'));
+    },
+  };
+  tema.poner(); setInterval(() => tema.poner(), 30_000);
+
   const JULIACA = [-15.4950, -70.1330];
 
   // ─── Pedidos ───────────────────────────────────────────────
@@ -47,8 +70,10 @@
 
   // La puerta. `alEntrar` recibe lo que contestó el login, y puede tirar un
   // Error con el texto que se muestra.
+  // La hermana de Micros Tempo: el mismo reloj en la «o»
+  const LOGOTIPO = `<div class="logotipo" role="img" aria-label="taxis tempo">taxis&nbsp;temp<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="8"/><path d="M50 4v12M50 84v12M4 50h12M84 50h12M50 50L38 34M50 50l15-17" stroke="currentColor" stroke-width="8" stroke-linecap="round" fill="none"/></svg></div>`;
   function ingreso(caja, { titulo, alEntrar, aviso }) {
-    caja.innerHTML = `<form novalidate>
+    caja.innerHTML = `<form novalidate>${LOGOTIPO}
       <h1 class="titular"></h1>
       <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="characters" spellcheck="false"></label>
       <label>Contraseña <input name="clave" type="password" autocomplete="current-password"></label>
@@ -81,6 +106,15 @@
     pausa: trazo('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),
     duda: trazo('<path d="M8 9q0-4 4-4t4 4q0 3-4 4v2M12 19v.2" stroke-width="2.8"/>'),
     altavoz: trazo('<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5q3 3.5 0 7M19 6q5 6 0 12"/>'),
+    tilde: trazo('<path d="M4 13l5 5L20 6" stroke-width="3.4"/>'),
+    telefono: trazo('<path d="M6 3h3l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>'),
+    sol: trazo('<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+    luna: trazo('<path d="M20 14A8.500 8.500 0 0 1 10 4a8.500 8.500 0 1 0 10 10z" fill="currentColor"/>'),
+    ajustes: trazo('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'),
+    globo: trazo('<path d="M4 5h16v11H11l-5 4v-4H4z"/>'),
+    lista: trazo('<path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1" stroke-width="2.6"/>'),
+    enviar: trazo('<path d="M4 12h15M13 6l6 6-6 6" stroke-width="2.8"/>'),
+    ir: trazo('<path d="M21 3L3 10.500l7.500 3L13.500 21z"/>'),
     microfono: trazo('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11q0 7 7 7t7-7M12 18v3"/>'),
   };
   const ESTADOS = {
@@ -113,8 +147,9 @@
       getTileUrl(c) {
         const id = zonaDe(c);
         if (!id) return L.TileLayer.prototype.getTileUrl.call(this, c);
-        const v = ZONAS[id].versiones && ZONAS[id].versiones.claro;
-        return `/tiles/xyz/${id}/claro${v ? '/v' + v : ''}/${c.z}/${c.x}/${c.y}.png`;
+        const e = tema.oscuro ? 'oscuro' : 'claro';
+        const v = ZONAS[id].versiones && ZONAS[id].versiones[e];
+        return `/tiles/xyz/${id}/${e}${v ? '/v' + v : ''}/${c.z}/${c.x}/${c.y}.png`;
       },
       createTile(c, listo) {
         const t = L.TileLayer.prototype.createTile.call(this, c, listo);
@@ -125,18 +160,97 @@
         return t;
       },
     });
-    new Cascada(`https://maps.geoapify.com/v1/tile/positron/{z}/{x}/{y}{r}.png?apiKey=${window.TILES_KEY || ''}`, {
+    const proveedor = () => `https://maps.geoapify.com/v1/tile/${tema.oscuro ? 'dark-matter' : 'positron'}/{z}/{x}/{y}{r}.png?apiKey=${window.TILES_KEY || ''}`;
+    const capa = new Cascada(proveedor(), {
       maxZoom: 19,
       attribution: '<a href="https://www.geoapify.com/">Geoapify</a> · © OpenMapTiles · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(mapa);
+    addEventListener('tema', () => capa.setUrl(proveedor()));
     return mapa;
   }
+  // ─── Hablar apretando ──────────────────────────────────────
+  // Un botón que graba mientras se mantiene apretado, con el dedo o con la
+  // barra espaciadora. `alEstado(texto)` va contando; `alListo(dataUrl, seg)`
+  // recibe la voz; `alFallar(texto)` dice qué hacer.
+  let grabacion = null;
+  const grabando = () => !!grabacion;
+  function soltar() { if (grabacion) { grabacion.suelto = true; if (grabacion.parar) grabacion.parar(); } }
+  async function grabar(boton, { maxMs, alEstado, alListo, alFallar, sinMicro = '' }) {
+    if (grabacion) return;
+    const g = grabacion = { suelto: false, trozos: [] };
+    const fin = () => { if (grabacion === g) grabacion = null; boton.classList.remove('grabando'); };
+    const fallar = (t) => { fin(); alFallar(t); };
+    if (!navigator.mediaDevices || !window.MediaRecorder) { fallar('Este navegador no deja usar el micrófono aquí. ' + sinMicro); return; }
+    alEstado('Espera…');
+    let audio;
+    try { audio = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch { fallar('No hay permiso para el micrófono. Actívalo en el navegador. ' + sinMicro); return; }
+    const apagar = () => audio.getTracks().forEach(t => t.stop());
+    if (g.suelto) { apagar(); fallar('Mantén apretado mientras hablas y suelta al terminar.'); return; }
+    const tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+    let grabador;
+    try { grabador = new MediaRecorder(audio, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 24_000 }); grabador.start(); }
+    catch { apagar(); fallar('El micrófono no arrancó. Prueba de nuevo.'); return; }
+    const desde = performance.now();
+    boton.classList.add('grabando');
+    const contar = () => {
+      const queda = Math.max(0, maxMs - (performance.now() - desde));
+      alEstado(`Habla. Quedan ${Math.ceil(queda / 1000)} s`);
+      if (!queda) soltar();
+    };
+    contar();
+    const reloj = setInterval(contar, 100);
+    grabador.ondataavailable = (e) => { if (e.data.size) g.trozos.push(e.data); };
+    grabador.onstop = () => {
+      const duro = performance.now() - desde;
+      clearInterval(reloj); apagar(); fin();
+      if (duro < 600 || !g.trozos.length) { alFallar('Quedó muy corta. Mantén apretado mientras hablas.'); return; }
+      const lector = new FileReader();
+      lector.onload = () => alListo(lector.result, Math.max(1, Math.round(duro / 1000)));
+      lector.onerror = () => alFallar('La grabación no se pudo leer. Prueba de nuevo.');
+      lector.readAsDataURL(new Blob(g.trozos, { type: grabador.mimeType || tipo }));
+    };
+    g.parar = () => { if (grabador.state === 'recording') grabador.stop(); };
+  }
+  function apretarParaHablar(b, opciones) {
+    b.classList.add('apretar');
+    b.addEventListener('pointerdown', (ev) => { if (ev.button || b.disabled) return; ev.preventDefault(); try { b.setPointerCapture(ev.pointerId); } catch {} grabar(b, opciones); });
+    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, soltar);
+    b.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat && !b.disabled) grabar(b, opciones); } });
+    b.addEventListener('keyup', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') soltar(); });
+    b.addEventListener('blur', soltar);
+    b.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  }
+
+  // ─── La conversación ───────────────────────────────────────
+  const hora = (t) => new Date(t).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const hace = (t) => { const m = Math.max(0, Math.floor((Date.now() - t) / 60_000)); return m < 1 ? 'recién' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+  const SOS_TIPOS = { mecanica: 'Falla mecánica', accidente: 'Accidente', policia: 'Policía' };
+  // Un mensaje del servidor, venga del historial o recién llegado
+  const mensaje = (m) => ({ id: m.msgId ?? m.sosId, tipo: m.kind || { chat_msg: 'chat', voice_msg: 'voice', photo_msg: 'photo', sos_alert: 'sos' }[m.type] || 'chat',
+    de: m.unitId, nombre: m.driverName, rol: m.role, unidad: m.vehicleId || null, para: m.toVehicleId || null, persona: m.toPersonId || null,
+    texto: m.text, data: m.data || null, seg: m.duration, en: m.timestamp, sosTipo: m.sosTipo, atendido: m.atendidoPorNombre || null });
+  const globo = (m, { mio, quien, extra = '', clase = '' }) => {
+    const cuerpo = m.tipo === 'voice' ? (m.data || m.id != null ? `<button class="oir" data-oir="${esc(m.id)}">${DIBUJO.altavoz}Voz, ${m.seg || 1} s</button>` : 'Nota de voz')
+      : m.tipo === 'sos' ? `Pidió ayuda${m.sosTipo ? ': ' + SOS_TIPOS[m.sosTipo].toLowerCase() : ''}${m.atendido ? `. Lo atendió ${esc(m.atendido)}` : ''}`
+      : m.tipo === 'photo' ? 'Foto' : esc(m.texto);
+    return `<div class="globo ${mio ? 'mio' : ''} ${m.tipo === 'sos' ? 'sos' : ''} ${clase}"><small>${esc(quien)}${quien ? ' · ' : ''}${hora(m.en)}${extra}</small>${cuerpo}</div>`;
+  };
+  // Los números que no cambian. El de la central y el serenazgo los da la empresa
+  const telefonos = (marca) => [
+    marca && marca.central && { n: marca.central, t: 'Tu central', s: marca.nombre || '' },
+    { n: '105', t: 'Policía', s: '' }, { n: '106', t: 'SAMU', s: 'Ambulancia' }, { n: '116', t: 'Bomberos', s: 'Accidentes y rescate' },
+    marca && marca.serenazgo && { n: marca.serenazgo, t: 'Serenazgo', s: '' }].filter(Boolean)
+    .map(x => `<a class="telefono" href="tel:${esc(x.n.replace(/[^\d+]/g, ''))}"><span>${esc(x.t)}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span><b class="dato">${esc(x.n)}</b></a>`).join('');
+  const logo = (marca) => marca && marca.logo ? `<span class="logo"><img src="${esc(marca.logo)}" alt=""></span>`
+    : `<span class="logo" aria-hidden="true">${esc((marca && marca.iniciales) || 'T')}</span>`;
+
   const marcaCliente = (donde) => L.marker(donde, {
     zIndexOffset: 2000, keyboard: false, interactive: false,
     icon: L.divIcon({ className: 'marca-cliente', iconSize: [38, 48], iconAnchor: [19, 46],
-      html: '<svg width="38" height="48" viewBox="0 0 38 48"><path d="M19 46Q3 29 3 19a16 16 0 0 1 32 0q0 10-16 27z" fill="#1668C4" stroke="#fff" stroke-width="3"/><circle cx="19" cy="15" r="4.5" fill="#fff"/><path d="M10.5 27q0-7 8.5-7t8.5 7z" fill="#fff"/></svg>' }),
+      html: '<svg width="38" height="48" viewBox="0 0 38 48"><path d="M19 46Q3 29 3 19a16 16 0 0 1 32 0q0 10-16 27z" class="pin" stroke="#fff" stroke-width="3"/><circle cx="19" cy="15" r="4.5" fill="#fff"/><path d="M10.5 27q0-7 8.5-7t8.5 7z" fill="#fff"/></svg>' }),
   });
-  const marcaUnidad = (donde, html) => L.marker(donde, { keyboard: false, interactive: false,
+  const marcaUnidad = (donde, html, tocable = false) => L.marker(donde, { keyboard: false, interactive: tocable,
     icon: L.divIcon({ className: 'marca-unidad', html }) });
 
   // El plazo lo dice el servidor en milisegundos que RESTAN; acá se cuenta con
@@ -149,5 +263,5 @@
   // Abre rápido y sin red. Si falla, la página anda igual.
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js').catch(() => {}));
 
-  window.Carreras = { api, sesion, ingreso, VEHICULOS, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo };
+  window.Carreras = { tema, grabando, apretarParaHablar, mensaje, globo, hora, hace, telefonos, logo, SOS_TIPOS, api, sesion, ingreso, VEHICULOS, DIBUJO, ESTADOS, estadoDe, esc, fichaUnidad, distancia, crearMapa, marcaCliente, marcaUnidad, plazo };
 })();

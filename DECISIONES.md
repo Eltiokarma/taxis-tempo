@@ -10,6 +10,20 @@ Todas se pueden deshacer. Las que conviene confirmar van primero.
 | El conductor no ve a sus compañeros | No lo necesita y es información de otros | `estadoPara` en `server/carreras.js` |
 | Al reasignar, la carrera queda quieta en la lista | La operadora habla con el cliente antes de mandarla de nuevo | `reasignar` en `server/carreras.js` |
 | El resumen cuenta cuántas dejó o no contestó cada unidad | El dueño lo va a pedir; ver la pregunta 2 de `USUARIOS.md` | `resumenDelDia` en `server/carreras.js` |
+| Conductor y central tienen **un solo hilo** de mensajes por unidad, no tres canales | Manejando no se elige canal. Lo dicho a toda la flota aparece ahí mismo, marcado | `alMensaje` en `project/conductor.html` |
+| La voz de la central suena sola y el texto se lee en voz alta | Es lo que hoy hace la radio. Se apaga en Ajustes | `gustos.voz` en `project/conductor.html` |
+| Con el cliente a bordo no se puede devolver la carrera | Dejarlo a mitad de camino no es un botón; se habla con la central | `/mi-carrera/soltar` en `server/carreras.js` |
+| Una falla mecánica deja la unidad ocupada; los otros motivos, libre | Si no, le vuelve a sonar otra carrera varado | igual |
+| Una programada **no se manda sola**: suena 10 minutos antes y la manda una persona | Mandarla sola a las 5 de la mañana a quien no contesta deja al cliente parado | `AVISAR_ANTES_MS` en `project/carreras.html` |
+| El color de la empresa se elige de una lista de 6 | En todos se lee la letra blanca; uno libre podía dejar botones ilegibles | `COLORES` en `server/modalidades.js` |
+| De noche no se usa el color de la empresa | Esos colores no se leen sobre negro | `ponerColor` |
+| El SOS suena aunque la central esté en silencio | Callar una alerta sin verla es el error caro | `tono` en `project/carreras.html` |
+| En la demo hay una operadora inventada que manda carreras | Una central vacía no se entiende | `otraOperadora` en `herramientas/flota-despacho.js` |
+| Las carreras viejas de la demo son inventadas, con la hora corrida | Para que «El día» tenga qué mostrar | `sembrar`, igual |
+| Por orden de llegada: sólo entre las que están cerca, y dejar o no contestar manda al final de la cola | Si no, el primero frena a todos; y una lejana no le sirve al cliente | `cercanas` y `carrera_cola` en `server/carreras.js` |
+| Cancelarla o reasignarla no le quita el turno a la unidad | No fue culpa del conductor | igual |
+| Las claves nuevas las inventa la página y se ven una sola vez | Que la gerencia no ponga «123456», ni quede escrita en ningún lado | `claveNueva` en `project/empresa.html` |
+| La puerta dice «taxis tempo» con el reloj de Micros Tempo; adentro manda la marca de la empresa | Hermana, sin tapar a la empresa | `LOGOTIPO` en `project/carreras-comun.js` |
 | En la demo de internet el conductor aparece en Juliaca y no usa el GPS real | Se mira desde cualquier ciudad, y a lo lejos no hay carrera cercana | `DEMO_DESPACHO` en `project/conductor.html` |
 | La unidad ocupada en la demo no cambia nunca, y una está siempre ausente y otra sin señal | Para que se vean los cuatro estados | `herramientas/flota-despacho.js` |
 

@@ -850,6 +850,8 @@ Una empresa que **despacha** no usa la app del chofer ni el panel de Despacho:
   mantiene apretado para hablar y manda la carrera a la unidad más cercana.
 - **`conductor.html`** — el conductor. LIBRE u OCUPADO a pantalla completa; la
   carrera llega con tono, vibración y la voz sola, y se contesta deslizando.
+- **`empresa.html`** — la gerencia: números, unidades, conductores, marca y
+  reglas de la empresa.
 
 Su flota va en UNA ruta sin trazado que hace de grupo. Las reglas están en
 `server/carreras.js`: una sola oferta viva por carrera y por unidad, el

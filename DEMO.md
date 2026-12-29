@@ -24,10 +24,10 @@ Nada más: `PORT` la pone Railway, y la hora de Perú ya viene puesta. Después,
 Settings → Networking, «Generate Domain» da la dirección. Tarda unos segundos en
 llenarse de unidades.
 
-| | Central | Conductor |
-|---|---|---|
-| Taxi | `DEMO-TAXI-CENTRAL` | `U-01` |
-| Mototaxi | `DEMO-MOTO-CENTRAL` | `M-01` |
+| | Central | Conductor | Gerencia |
+|---|---|---|---|
+| Taxi | `DEMO-TAXI-CENTRAL` | `U-01` | `DEMO-TAXI-GERENTE` |
+| Mototaxi | `DEMO-MOTO-CENTRAL` | `M-01` | `DEMO-MOTO-GERENTE` |
 
 Ahí el conductor aparece quieto en Juliaca, estés donde estés, y no pide la
 ubicación. En Vercel no puede ir: el servidor mantiene conexiones abiertas y una
@@ -76,6 +76,7 @@ no cambie en cada corrida, agrega `--clave la-que-quieras`.
 
 - La central: http://localhost:3001/carreras.html
 - El conductor: http://localhost:3001/conductor.html, con el usuario `U-01`
+- La gerencia: http://localhost:3001/empresa.html
 
 **Pruébalo así.** En el conductor, toca «Empezar turno». En la central, toca el
 mapa, mantén apretado el botón, habla y suelta, y manda la carrera. De las que

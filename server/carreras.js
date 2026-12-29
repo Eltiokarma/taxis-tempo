@@ -19,11 +19,13 @@
 //      nada de esto.
 'use strict';
 
-const { modalidadDe } = require('./modalidades');
+const { modalidadDe, ajustesValidos } = require('./modalidades');
 
 const AUDIO_MAX = 700_000;       // caracteres del data-URL; el JSON entero admite 1 MB
 const REFERENCIA_MAX = 140;
 const AUDIO_GUARDA_MS = Number(process.env.CARRERA_AUDIO_MS || 24 * 3600_000);
+const PROGRAMAR_MAX_MS = 48 * 3600_000;
+const LUGARES_MAX = 60;
 const VIVAS = ['pendiente', 'ofrecida', 'tomada'];
 
 const MOTIVO = {
@@ -31,7 +33,12 @@ const MOTIVO = {
   vencida: 'Se acabó el tiempo para responder', cancelada: 'La central canceló la carrera',
   retirada: 'La carrera se retiró porque la unidad dejó de estar en turno',
   reasignada: 'La central le dio esta carrera a otra unidad',
+  soltada: 'Devolviste esta carrera a la central',
 };
+// Los tramos de una carrera tomada. No son estados nuevos: para todo lo demás
+// la carrera sigue tomada. Se ponen y se deshacen con el mismo endpoint.
+const PASOS = ['voy', 'llegue', 'abordo'];
+const MOTIVOS_SOLTAR = { mecanica: 'Falla mecánica', lejos: 'Está muy lejos', otro: 'No puede ir' };
 
 function montarCarreras(app, {
   db, audit, requireDispatch, rutaObjetivo, companyOf, routeOf, vehicleOf, usuarioDe, nombreDe,
@@ -76,6 +83,9 @@ function montarCarreras(app, {
     -- En tabla propia y no en vehicles: la de las combis no cambia, y así
     -- sobrevive a un reinicio.
     CREATE TABLE IF NOT EXISTS carrera_ocupadas (vehicleId TEXT PRIMARY KEY, desde INTEGER NOT NULL);
+    -- Desde cuándo espera cada unidad, para la empresa que reparte por orden
+    -- de llegada. Se lleva siempre: así elegirlo a media tarde ya vale.
+    CREATE TABLE IF NOT EXISTS carrera_cola (vehicleId TEXT PRIMARY KEY, desde INTEGER NOT NULL);
   `);
   // `sola`: si la dejan o vence, el servidor la pasa a la siguiente.
   // `rev`: sube con cada cambio. El socket y las respuestas HTTP llegan
@@ -84,7 +94,29 @@ function montarCarreras(app, {
   const columnas = db.prepare('PRAGMA table_info(carreras)').all().map(c => c.name);
   if (!columnas.includes('sola')) db.exec('ALTER TABLE carreras ADD COLUMN sola INTEGER NOT NULL DEFAULT 0');
   if (!columnas.includes('rev')) db.exec('ALTER TABLE carreras ADD COLUMN rev INTEGER NOT NULL DEFAULT 0');
+  // Cuándo llegó por el cliente y cuándo subió; y si terminó porque no apareció
+  if (!columnas.includes('llegoEn')) db.exec('ALTER TABLE carreras ADD COLUMN llegoEn INTEGER');
+  if (!columnas.includes('abordoEn')) db.exec('ALTER TABLE carreras ADD COLUMN abordoEn INTEGER');
+  // Programada: para qué hora la pidieron. Nadie la manda sola: a la central le
+  // avisa cuando falta poco
+  if (!columnas.includes('paraEn')) db.exec('ALTER TABLE carreras ADD COLUMN paraEn INTEGER');
   db.exec(`
+    CREATE TABLE IF NOT EXISTS carrera_lugares (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      companyId TEXT NOT NULL,
+      nombre TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      UNIQUE (companyId, nombre)
+    );
+    -- Lo que la gerencia cambió de su modalidad; lo que no está, de fábrica
+    CREATE TABLE IF NOT EXISTS carrera_ajustes (companyId TEXT PRIMARY KEY, ajustes TEXT NOT NULL);
+  `);
+  if (!columnas.includes('sinCliente')) db.exec('ALTER TABLE carreras ADD COLUMN sinCliente INTEGER NOT NULL DEFAULT 0');
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS carreras_rev_paso AFTER UPDATE OF llegoEn, abordoEn ON carreras
+      WHEN OLD.estado = NEW.estado
+      BEGIN UPDATE carreras SET rev = rev + 1 WHERE id = NEW.id; END;
     CREATE TRIGGER IF NOT EXISTS carreras_rev AFTER UPDATE OF estado, sola ON carreras
       BEGIN UPDATE carreras SET rev = rev + 1 WHERE id = NEW.id; END;
     CREATE TRIGGER IF NOT EXISTS carreras_rev_oferta AFTER INSERT ON carrera_ofertas
@@ -98,14 +130,22 @@ function montarCarreras(app, {
     carrera: db.prepare('SELECT * FROM carreras WHERE id = ?'),
     abiertas: db.prepare(`SELECT * FROM carreras WHERE companyId = ? AND estado IN ('pendiente','ofrecida','tomada') ORDER BY id DESC`),
     tomadaDe: db.prepare(`SELECT * FROM carreras WHERE vehicleId = ? AND estado = 'tomada'`),
-    crear: db.prepare(`INSERT INTO carreras (companyId, routeId, creadaPor, creadaEn, lat, lng, referencia, audio)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+    crear: db.prepare(`INSERT INTO carreras (companyId, routeId, creadaPor, creadaEn, lat, lng, referencia, audio, paraEn)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    lugares: db.prepare('SELECT id, nombre, lat, lng FROM carrera_lugares WHERE companyId = ? ORDER BY nombre COLLATE NOCASE'),
+    lugar: db.prepare('INSERT INTO carrera_lugares (companyId, nombre, lat, lng) VALUES (?, ?, ?, ?) ON CONFLICT (companyId, nombre) DO UPDATE SET lat = excluded.lat, lng = excluded.lng'),
+    borrarLugar: db.prepare('DELETE FROM carrera_lugares WHERE id = ? AND companyId = ?'),
+    ajustes: db.prepare('SELECT ajustes FROM carrera_ajustes WHERE companyId = ?'),
+    guardarAjustes: db.prepare('INSERT INTO carrera_ajustes (companyId, ajustes) VALUES (?, ?) ON CONFLICT (companyId) DO UPDATE SET ajustes = excluded.ajustes'),
     aPendiente: db.prepare(`UPDATE carreras SET estado = 'pendiente' WHERE id = ? AND estado = 'ofrecida'`),
     aOfrecida: db.prepare(`UPDATE carreras SET estado = 'ofrecida' WHERE id = ? AND estado = 'pendiente'`),
     aTomada: db.prepare(`UPDATE carreras SET estado = 'tomada', vehicleId = ?, conductorId = ?, tomadaEn = ? WHERE id = ? AND estado = 'ofrecida'`),
     sola: db.prepare('UPDATE carreras SET sola = ? WHERE id = ? AND sola <> ?'),
-    soltarTomada: db.prepare(`UPDATE carreras SET estado = 'pendiente', vehicleId = NULL, conductorId = NULL, tomadaEn = NULL, sola = 0 WHERE id = ? AND estado = 'tomada'`),
-    reasignada: db.prepare(`UPDATE carrera_ofertas SET respuesta = 'reasignada' WHERE carreraId = ? AND respuesta = 'toma'`),
+    soltarTomada: db.prepare(`UPDATE carreras SET estado = 'pendiente', vehicleId = NULL, conductorId = NULL, tomadaEn = NULL, llegoEn = NULL, abordoEn = NULL, sola = 0 WHERE id = ? AND estado = 'tomada'`),
+    paso: db.prepare(`UPDATE carreras SET llegoEn = ?, abordoEn = ? WHERE id = ? AND estado = 'tomada'`),
+    sinCliente: db.prepare('UPDATE carreras SET sinCliente = 1 WHERE id = ?'),
+    deLaPersona: db.prepare('SELECT * FROM carreras WHERE conductorId = ? AND companyId = ? AND tomadaEn >= ? ORDER BY tomadaEn DESC'),
+    reasignada: db.prepare(`UPDATE carrera_ofertas SET respuesta = ? WHERE carreraId = ? AND respuesta = 'toma'`),
     delDia: db.prepare('SELECT * FROM carreras WHERE companyId = ? AND creadaEn >= ? AND creadaEn < ? ORDER BY id'),
     ofertasDelDia: db.prepare('SELECT o.* FROM carrera_ofertas o JOIN carreras c ON c.id = o.carreraId WHERE c.companyId = ? AND c.creadaEn >= ? AND c.creadaEn < ? ORDER BY o.id'),
     cerrar: db.prepare('UPDATE carreras SET estado = ?, cerradaEn = ? WHERE id = ? AND cerradaEn IS NULL'),
@@ -120,10 +160,23 @@ function montarCarreras(app, {
     marcada: db.prepare('SELECT 1 FROM carrera_ocupadas WHERE vehicleId = ?'),
     marcar: db.prepare('INSERT OR IGNORE INTO carrera_ocupadas (vehicleId, desde) VALUES (?, ?)'),
     desmarcar: db.prepare('DELETE FROM carrera_ocupadas WHERE vehicleId = ?'),
+    enCola: db.prepare('SELECT desde FROM carrera_cola WHERE vehicleId = ?'),
+    entrarACola: db.prepare('INSERT OR IGNORE INTO carrera_cola (vehicleId, desde) VALUES (?, ?)'),
+    alFinal: db.prepare('INSERT OR REPLACE INTO carrera_cola (vehicleId, desde) VALUES (?, ?)'),
+    dejarCola: db.prepare('DELETE FROM carrera_cola WHERE vehicleId = ?'),
     limpiarAudio: db.prepare('UPDATE carreras SET audio = NULL WHERE audio IS NOT NULL AND cerradaEn <= ?'),
   };
 
-  const modalidadDeEmpresa = (companyId) => modalidadDe(companyOf(companyId)?.tipo);
+  // Por qué se soltó, para que la central lo lea junto al aviso. En memoria: la
+  // Actividad guarda el registro
+  const motivoDeSoltar = new Map();
+  const modalidadDeEmpresa = (companyId) => {
+    const m = modalidadDe(companyOf(companyId)?.tipo);
+    return m.despacha ? { ...m, ...ajustesDe(companyId) } : m;
+  };
+  function ajustesDe(companyId) {
+    try { return ajustesValidos(JSON.parse(q.ajustes.get(companyId)?.ajustes || '{}')).ajustes; } catch { return {}; }
+  }
   const ocupada = (vehicleId) => !!q.marcada.get(vehicleId) || !!q.tomadaDe.get(vehicleId);
   const nombreDeUnidad = (vehicleId, personId) => units.get(vehicleId)?.driverName || nombreDe(personId) || vehicleId;
 
@@ -135,14 +188,15 @@ function montarCarreras(app, {
     const viva = ofertas.find(o => !o.respuesta);
     return {
       id: c.id, routeId: c.routeId, creadaPor: c.creadaPor, creadaEn: c.creadaEn,
-      lat: c.lat, lng: c.lng, referencia: c.referencia, tieneAudio: !!c.audio, estado: c.estado, rev: c.rev, sola: !!c.sola,
+      lat: c.lat, lng: c.lng, referencia: c.referencia, tieneAudio: !!c.audio, estado: c.estado, rev: c.rev, sola: !!c.sola, paraEn: c.paraEn,
       vehicleId: c.vehicleId, conductor: c.vehicleId ? nombreDeUnidad(c.vehicleId, c.conductorId) : null,
-      tomadaEn: c.tomadaEn, cerradaEn: c.cerradaEn,
+      tomadaEn: c.tomadaEn, llegoEn: c.llegoEn, abordoEn: c.abordoEn, sinCliente: !!c.sinCliente, cerradaEn: c.cerradaEn,
       oferta: viva ? {
         ofertaId: viva.id, vehicleId: viva.vehicleId, conductor: nombreDeUnidad(viva.vehicleId, viva.personId),
         distanciaM: viva.distanciaM, recibidaEn: viva.recibidaEn,
         restanMs: Math.max(0, viva.venceEn - ahora), esperaMs: viva.venceEn - viva.ofrecidaEn,
       } : null,
+      motivoSoltada: c.estado === 'pendiente' ? motivoDeSoltar.get(c.id) || null : null,
       intentos: ofertas.filter(o => o.respuesta)
         .map(o => ({ vehicleId: o.vehicleId, respuesta: o.respuesta, respondidaEn: o.respondidaEn })),
     };
@@ -150,6 +204,7 @@ function montarCarreras(app, {
   // Al conductor que la recibe: con la voz
   const paraElConductor = (c) => ({
     carreraId: c.id, lat: c.lat, lng: c.lng, referencia: c.referencia, audio: c.audio, tomadaEn: c.tomadaEn,
+    llegoEn: c.llegoEn, abordoEn: c.abordoEn,
   });
   const ofertaParaElConductor = (o, c) => ({
     ofertaId: o.id, ...paraElConductor(c), distanciaM: o.distanciaM,
@@ -187,6 +242,8 @@ function montarCarreras(app, {
   function soltar(o, respuesta, { actor = 'sistema', avisar = true } = {}) {
     if (!soltarOferta(o, respuesta)) return false;
     apagarAlarma(o.id);
+    // Dejarla o no contestar cuesta el turno: si no, el primero de la cola la frena
+    if (respuesta === 'deja' || respuesta === 'vencida') q.alFinal.run(o.vehicleId, Date.now());
     const c = q.carrera.get(o.carreraId);
     anotar({ deja: 'carrera_dejada', vencida: 'carrera_vencida' }[respuesta] || 'carrera_retirada', actor, c, o.vehicleId);
     if (avisar) enviarAlMando(o.vehicleId, o.personId, { type: 'carrera_retirada', ofertaId: o.id, carreraId: o.carreraId, motivo: respuesta });
@@ -270,9 +327,13 @@ function montarCarreras(app, {
       if (!voz) return res.status(400).json({ error: 'La nota de voz no llegó bien. Grábala de nuevo.' });
     }
     if (!voz && !referencia) return res.status(400).json({ error: 'Falta la voz o una referencia para el conductor' });
+    const paraEn = req.body.paraEn == null ? null : Number(req.body.paraEn);
+    if (paraEn !== null && !(paraEn > Date.now() - 60_000 && paraEn < Date.now() + PROGRAMAR_MAX_MS)) {
+      return res.status(400).json({ error: 'La hora de la carrera va desde ahora hasta dentro de dos días' });
+    }
     const routeId = rutaObjetivo(req);
     if (!routeId) return res.status(400).json({ error: 'La empresa todavía no tiene su grupo de unidades' });
-    const id = Number(q.crear.run(req.empresa, routeId, req.dispatchUser.unitId, Date.now(), lat, lng, referencia, voz).lastInsertRowid);
+    const id = Number(q.crear.run(req.empresa, routeId, req.dispatchUser.unitId, Date.now(), lat, lng, referencia, voz, paraEn).lastInsertRowid);
     const c = q.carrera.get(id);
     anotar('carrera_creada', req.dispatchUser.unitId, c);
     avisarCentral(id);
@@ -284,6 +345,38 @@ function montarCarreras(app, {
     res.json({ modalidad: req.modalidad, carreras: filas.map(paraLaCentral) });
   });
 
+  // Los lugares a los que se vuelve todos los días: el hospital, el terminal
+  app.get('/admin/lugares', central, (req, res) => res.json({ lugares: q.lugares.all(req.empresa) }));
+  app.post('/admin/lugares', central, (req, res) => {
+    const { lat, lng } = req.body || {};
+    const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.trim().replace(/\s+/g, ' ') : '';
+    if (!nombre || nombre.length > 40) return res.status(400).json({ error: 'El nombre del lugar lleva de 1 a 40 letras' });
+    if (typeof lat !== 'number' || typeof lng !== 'number' || !coordenadaValida(lat, lng)) return res.status(400).json({ error: 'Falta el lugar en el mapa' });
+    const ya = q.lugares.all(req.empresa);
+    if (ya.length >= LUGARES_MAX && !ya.some(l => l.nombre === nombre)) return res.status(409).json({ error: `Se guardan hasta ${LUGARES_MAX} lugares. Borra uno primero.` });
+    q.lugar.run(req.empresa, nombre, lat, lng);
+    audit(req.dispatchUser.unitId, 'lugar_guardado', nombre, null, null, req.empresa);
+    res.json({ ok: true, lugares: q.lugares.all(req.empresa) });
+  });
+  app.delete('/admin/lugares/:id', central, (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || !q.borrarLugar.run(id, req.empresa).changes) return res.status(404).json({ error: 'Ese lugar no existe' });
+    audit(req.dispatchUser.unitId, 'lugar_borrado', String(id), null, null, req.empresa);
+    res.json({ ok: true, lugares: q.lugares.all(req.empresa) });
+  });
+
+  // Cómo trabaja esta empresa. Lo mira cualquiera de la central; lo cambia la
+  // gerencia de toda la empresa. Rige desde la próxima oferta.
+  app.get('/admin/carreras/ajustes', central, (req, res) => res.json({ modalidad: req.modalidad, propios: ajustesDe(req.empresa), puedeEditar: !!req.esGerente && !req.scope }));
+  app.post('/admin/carreras/ajustes', central, (req, res) => {
+    if (!req.esGerente || req.scope) return res.status(403).json({ error: 'Esto lo cambia la gerencia de toda la empresa' });
+    const r = ajustesValidos(req.body || {});
+    if (r.error) return res.status(400).json({ error: r.error });
+    q.guardarAjustes.run(req.empresa, JSON.stringify(r.ajustes));
+    audit(req.dispatchUser.unitId, 'carrera_ajustes', req.empresa, JSON.stringify(r.ajustes).slice(0, 200), null, req.empresa);
+    res.json({ ok: true, modalidad: modalidadDeEmpresa(req.empresa), propios: r.ajustes });
+  });
+
   // Libres y con señal, por distancia recta. Las que ya la dejaron o no
   // contestaron ESTA carrera van al final: la que sigue queda arriba.
   function cercanas(c, modalidad) {
@@ -292,16 +385,20 @@ function montarCarreras(app, {
       .filter(u => u.routeId === c.routeId && !impedimento(u.unitId))
       .map(u => {
         const distanciaM = Math.round(metrosEntre(c.lat, c.lng, u.lat, u.lng));
-        return { vehicleId: u.unitId, conductor: u.driverName, distanciaM,
+        return { vehicleId: u.unitId, conductor: u.driverName, distanciaM, esperaDesde: q.enCola.get(u.unitId)?.desde ?? null,
           lejos: distanciaM > modalidad.radioM, respuesta: yaFue.get(u.unitId) || null };
       })
-      .sort((a, b) => (!!a.respuesta - !!b.respuesta) || (a.distanciaM - b.distanciaM));
+      .sort((a, b) => (!!a.respuesta - !!b.respuesta)
+        // Por orden de llegada, pero entre las de cerca: el primero de la cola
+        // al otro lado de la ciudad no le sirve al cliente
+        || (modalidad.orden === 'llegada' && ((a.lejos - b.lejos) || (!a.lejos && (a.esperaDesde ?? Infinity) !== (b.esperaDesde ?? Infinity) && (a.esperaDesde ?? Infinity) - (b.esperaDesde ?? Infinity))))
+        || (a.distanciaM - b.distanciaM));
   }
   app.get('/admin/carreras/:id/cercanos', central, (req, res) => {
     const c = carreraDe(req, res);
     if (!c) return;
     const unidades = cercanas(c, req.modalidad);
-    res.json({ unidades: unidades.slice(0, req.modalidad.sugeridos), libres: unidades.length });
+    res.json({ unidades: unidades.slice(0, req.modalidad.sugeridos), libres: unidades.length, orden: req.modalidad.orden });
   });
 
   const ofrecer = db.transaction((c, vehicleId, personId, distanciaM, esperaMs) => {
@@ -377,15 +474,15 @@ function montarCarreras(app, {
 
   // El que la tomó no puede ir (se le pinchó una llanta): vuelve a la lista
   // con su historia, y la misma voz.
-  const soltarTomada = db.transaction((c) => {
+  const soltarTomada = db.transaction((c, respuesta) => {
     if (!q.soltarTomada.run(c.id).changes) return false;
-    q.reasignada.run(c.id);
+    q.reasignada.run(respuesta, c.id);
     return true;
   });
   app.post('/admin/carreras/:id/reasignar', central, (req, res) => {
     const c = carreraDe(req, res);
     if (!c) return;
-    if (!soltarTomada(c)) return res.status(409).json({ error: 'Sólo se reasigna una carrera que alguien tomó', motivo: c.estado, carrera: paraLaCentral(c) });
+    if (!soltarTomada(c, 'reasignada')) return res.status(409).json({ error: 'Sólo se reasigna una carrera que alguien tomó', motivo: c.estado, carrera: paraLaCentral(c) });
     anotar('carrera_reasignada', req.dispatchUser.unitId, c, c.vehicleId);
     enviarAlMando(c.vehicleId, duenoDe.get(c.vehicleId)?.personId || c.conductorId, { type: 'carrera_retirada', ofertaId: null, carreraId: c.id, motivo: 'reasignada' });
     emitirEstado(c.routeId);
@@ -430,36 +527,65 @@ function montarCarreras(app, {
     for (const o of q.ofertasDelDia.all(...rango)) ofertas.set(o.carreraId, [...(ofertas.get(o.carreraId) || []), o]);
     const carreras = q.delDia.all(...rango).filter(c => !req.scope || c.routeId === req.scope).map(c => {
       const of = ofertas.get(c.id) || [], toma = of.find(o => o.respuesta === 'toma');
-      return { id: c.id, creadaEn: c.creadaEn, creadaPor: c.creadaPor, referencia: c.referencia, estado: c.estado,
+      return { id: c.id, creadaEn: c.creadaEn, creadaPor: c.creadaPor, referencia: c.referencia, estado: c.estado, sinCliente: !!c.sinCliente,
         vehicleId: c.vehicleId, conductor: c.conductorId ? nombreDe(c.conductorId) || c.conductorId : null,
-        tomadaEnSeg: c.tomadaEn ? Math.round((c.tomadaEn - c.creadaEn) / 1000) : null,
+        tomadaEnSeg: c.tomadaEn && !c.paraEn ? Math.round((c.tomadaEn - c.creadaEn) / 1000) : null,
         duroMin: c.tomadaEn && c.cerradaEn ? Math.round((c.cerradaEn - c.tomadaEn) / 60_000) : null,
         distanciaM: toma ? toma.distanciaM : null, ofertas: of.length };
     });
     const tiempos = carreras.map(c => c.tomadaEnSeg).filter(t => t != null).sort((x, y) => x - y);
     const porUnidad = new Map();
-    const fila = (v) => porUnidad.get(v) || porUnidad.set(v, { vehicleId: v, terminadas: 0, dejadas: 0, sinContestar: 0 }).get(v);
+    const fila = (v) => porUnidad.get(v) || porUnidad.set(v, { vehicleId: v, terminadas: 0, dejadas: 0, sinContestar: 0, soltadas: 0 }).get(v);
     for (const c of carreras) {
       if (c.estado === 'terminada') fila(c.vehicleId).terminadas++;
       for (const o of ofertas.get(c.id) || []) {
         if (o.respuesta === 'deja') fila(o.vehicleId).dejadas++;
         if (o.respuesta === 'vencida') fila(o.vehicleId).sinContestar++;
+        if (o.respuesta === 'soltada') fila(o.vehicleId).soltadas++;
       }
     }
     const n = (e) => carreras.filter(c => c.estado === e).length;
     const p2 = (x) => String(x).padStart(2, '0');
     return { dia: `${desde.getFullYear()}-${p2(desde.getMonth() + 1)}-${p2(desde.getDate())}`,
-      total: carreras.length, terminadas: n('terminada'), canceladas: n('cancelada'), abiertas: carreras.length - n('terminada') - n('cancelada'),
+      total: carreras.length, terminadas: n('terminada'), canceladas: n('cancelada'), sinCliente: carreras.filter(c => c.sinCliente).length, abiertas: carreras.length - n('terminada') - n('cancelada'),
       // La del medio y no el promedio: una carrera olvidada una hora no la mueve
       tomadaEnSegMediana: tiempos.length ? tiempos[Math.floor((tiempos.length - 1) / 2)] : null,
       unidades: [...porUnidad.values()].sort((x, y) => y.terminadas - x.terminadas || x.vehicleId.localeCompare(y.vehicleId)), carreras };
   }
   app.get('/admin/carreras/dia', central, (req, res) => { const r = resumenDelDia(req, res); if (r) res.json(r); });
+  // Los últimos días juntos, para la gerencia
+  app.get('/admin/carreras/periodo', central, (req, res) => {
+    const dias = Number(req.query.dias || 7);
+    if (![1, 7, 30].includes(dias)) return res.status(400).json({ error: 'El periodo es de 1, 7 o 30 días' });
+    const p2 = (x) => String(x).padStart(2, '0');
+    const inicio = new Date(new Date().setHours(0, 0, 0, 0)); inicio.setDate(inicio.getDate() - dias + 1);
+    const fin = new Date(new Date().setHours(0, 0, 0, 0)); fin.setDate(fin.getDate() + 1);
+    const porDia = [], horas = Array(24).fill(0), quien = new Map(), esperas = [];
+    for (const d = new Date(inicio); d < fin; d.setDate(d.getDate() + 1)) porDia.push({ dia: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, total: 0, terminadas: 0, canceladas: 0, sinCliente: 0 });
+    const filaDe = new Map(porDia.map(f => [f.dia, f]));
+    for (const c of q.delDia.all(req.empresa, inicio.getTime(), fin.getTime())) {
+      if (req.scope && c.routeId !== req.scope) continue;
+      const d = new Date(c.creadaEn), f = filaDe.get(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`);
+      f.total++; horas[d.getHours()]++;
+      if (c.sinCliente) f.sinCliente++; else if (c.estado === 'terminada') f.terminadas++;
+      if (c.estado === 'cancelada') f.canceladas++;
+      if (c.tomadaEn && !c.paraEn) esperas.push((c.tomadaEn - c.creadaEn) / 1000);
+      if (c.estado === 'terminada' && !c.sinCliente && c.conductorId) {
+        const x = quien.get(c.conductorId) || quien.set(c.conductorId, { nombre: nombreDe(c.conductorId) || c.conductorId, unidades: new Set(), terminadas: 0 }).get(c.conductorId);
+        x.terminadas++; x.unidades.add(c.vehicleId);
+      }
+    }
+    esperas.sort((x, y) => x - y);
+    const suma = (k) => porDia.reduce((n, f) => n + f[k], 0);
+    res.json({ dias: porDia, horas, total: suma('total'), terminadas: suma('terminadas'), canceladas: suma('canceladas'), sinCliente: suma('sinCliente'),
+      tomadaEnSegMediana: esperas.length ? Math.round(esperas[Math.floor((esperas.length - 1) / 2)]) : null,
+      conductores: [...quien.values()].map(x => ({ ...x, unidades: [...x.unidades] })).sort((x, y) => y.terminadas - x.terminadas || x.nombre.localeCompare(y.nombre)) });
+  });
   app.get('/admin/carreras/dia.csv', central, (req, res) => {
     const r = resumenDelDia(req, res);
     if (!r) return;
-    const lineas = [['Carrera', 'Creada', 'Operadora', 'Referencia', 'Estado', 'Unidad', 'Conductor', 'Segundos hasta que la tomaron', 'Minutos hasta terminar', 'Metros al cliente (línea recta)', 'A cuántas se ofreció'],
-      ...r.carreras.map(c => [c.id, fechaHora(c.creadaEn), c.creadaPor, c.referencia, c.estado, c.vehicleId, c.conductor, c.tomadaEnSeg, c.duroMin, c.distanciaM, c.ofertas])];
+    const lineas = [['Carrera', 'Creada', 'Operadora', 'Referencia', 'Estado', 'Unidad', 'Conductor', 'Segundos hasta que la tomaron', 'Minutos hasta terminar', 'Metros al cliente (línea recta)', 'A cuántas se ofreció', 'El cliente no apareció'],
+      ...r.carreras.map(c => [c.id, fechaHora(c.creadaEn), c.creadaPor, c.referencia, c.estado, c.vehicleId, c.conductor, c.tomadaEnSeg, c.duroMin, c.distanciaM, c.ofertas, c.sinCliente ? 'sí' : ''])];
     audit(req.dispatchUser.unitId, 'informe_carreras', r.dia, `${r.total} carreras`, null, req.empresa);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="carreras-${r.dia}.csv"`);
@@ -479,6 +605,7 @@ function montarCarreras(app, {
     const mando = tieneElMando(req, (c && c.conductorId) || (o && o.personId) || (u && u.choferId));
     res.json({
       modalidad: req.modalidad, vehicleId: v, mando,
+      ausente: !!u && u.presencia === 'ausente',
       enTurno: mando && !!u && u.presencia !== 'ausente', libre: !ocupada(v),
       oferta: mando && o ? ofertaParaElConductor(o, q.carrera.get(o.carreraId)) : null,
       carrera: mando && c ? paraElConductor(c) : null,
@@ -526,12 +653,70 @@ function montarCarreras(app, {
       return res.json({ ok: true, tomada: false, carrera: null });
     }
     tomar(o, req.conductor.unitId);
+    motivoDeSoltar.delete(o.carreraId);
     apagarAlarma(o.id);
     const c = q.carrera.get(o.carreraId);
     anotar('carrera_tomada', req.conductor.unitId, c, o.vehicleId);
     avisarCentral(c.id);
     emitirEstado(c.routeId);
     res.json({ ok: true, tomada: true, carrera: paraElConductor(c) });
+  });
+
+  // La que tiene tomada, para los dos pedidos que siguen
+  function tomadaDelPedido(req, res) {
+    const id = Number(req.body?.carreraId);
+    const c = Number.isSafeInteger(id) ? q.carrera.get(id) : null;
+    if (!c || c.companyId !== req.conductor.companyId) { res.status(404).json({ error: 'Esa carrera no existe' }); return null; }
+    if (c.estado !== 'tomada' || c.vehicleId !== req.unidad) { res.status(409).json({ error: 'Esa carrera ya no la llevas tú', motivo: c.estado }); return null; }
+    if (!tieneElMando(req, c.conductorId)) { res.status(409).json({ error: SIN_MANDO, motivo: 'mando' }); return null; }
+    return c;
+  }
+
+  // «Voy», «llegué», «cliente a bordo». Se pide adónde quedar y no «el que
+  // sigue»: así repetirlo no avanza dos veces, y deshacer es pedir el anterior.
+  app.post('/mi-carrera/paso', conductor, (req, res) => {
+    const paso = req.body?.paso;
+    if (!PASOS.includes(paso)) return res.status(400).json({ error: 'Ese paso no existe' });
+    const c = tomadaDelPedido(req, res);
+    if (!c) return;
+    const ahora = Date.now();
+    const llegoEn = paso === 'voy' ? null : c.llegoEn || ahora;
+    const abordoEn = paso === 'abordo' ? c.abordoEn || ahora : null;
+    if (llegoEn !== c.llegoEn || abordoEn !== c.abordoEn) {
+      q.paso.run(llegoEn, abordoEn, c.id);
+      anotar('carrera_paso', req.conductor.unitId, c, `${c.vehicleId}: ${paso}`);
+      avisarCentral(c.id);
+    }
+    res.json({ ok: true, carrera: paraElConductor(q.carrera.get(c.id)) });
+  });
+
+  // «No puedo ir»: vuelve a la central con el motivo. Con el cliente arriba no
+  // se suelta: eso se termina o se habla con la central.
+  app.post('/mi-carrera/soltar', conductor, (req, res) => {
+    const motivo = req.body?.motivo;
+    if (typeof motivo !== 'string' || !Object.hasOwn(MOTIVOS_SOLTAR, motivo)) return res.status(400).json({ error: 'Falta el motivo' });
+    const c = tomadaDelPedido(req, res);
+    if (!c) return;
+    if (c.abordoEn) return res.status(409).json({ error: 'Con el cliente a bordo no se puede dejar. Avísale a la central.', motivo: 'abordo' });
+    if (!soltarTomada(c, 'soltada')) return res.status(409).json({ error: 'Esa carrera ya no la llevas tú', motivo: 'cambio' });
+    anotar('carrera_soltada', req.conductor.unitId, c, `${c.vehicleId}: ${MOTIVOS_SOLTAR[motivo]}`);
+    q.alFinal.run(req.unidad, Date.now());
+    if (motivo === 'mecanica') { q.marcar.run(req.unidad, Date.now()); q.dejarCola.run(req.unidad); }   // malograda no queda libre
+    motivoDeSoltar.set(c.id, MOTIVOS_SOLTAR[motivo]);
+    emitirEstado(c.routeId);
+    avisarCentral(c.id);
+    res.json({ ok: true, libre: !ocupada(req.unidad) });
+  });
+
+  // Lo suyo de hoy: las que hizo, con sus horas. Sin mapa: dónde vive un
+  // cliente no es para mirarlo después.
+  app.get('/mi-carrera/hoy', conductor, (req, res) => {
+    const filas = q.deLaPersona.all(req.conductor.unitId, req.conductor.companyId, new Date().setHours(0, 0, 0, 0));
+    res.json({
+      terminadas: filas.filter(c => c.estado === 'terminada' && !c.sinCliente).length,
+      carreras: filas.map(c => ({ id: c.id, estado: c.estado, sinCliente: !!c.sinCliente, vehicleId: c.vehicleId, referencia: c.referencia,
+        tomadaEn: c.tomadaEn, llegoEn: c.llegoEn, abordoEn: c.abordoEn, cerradaEn: c.cerradaEn })),
+    });
   });
 
   app.post('/mi-carrera/terminar', conductor, (req, res) => {
@@ -545,8 +730,10 @@ function montarCarreras(app, {
     const c = q.tomadaDe.get(req.unidad);
     if (!c) return res.status(409).json({ error: 'No tienes ninguna carrera en curso', motivo: 'ninguna' });
     if (!tieneElMando(req, c.conductorId)) return res.status(409).json({ error: SIN_MANDO, motivo: 'mando' });
+    if (req.body?.sinCliente === true && !c.abordoEn) q.sinCliente.run(c.id);
     q.cerrar.run('terminada', Date.now(), c.id);
     q.desmarcar.run(req.unidad);
+    q.alFinal.run(req.unidad, Date.now());
     anotar('carrera_terminada', req.conductor.unitId, c, req.unidad);
     avisarCentral(c.id);
     emitirEstado(c.routeId);
@@ -559,8 +746,8 @@ function montarCarreras(app, {
     if (!tieneElMando(req, u && u.choferId)) return res.status(409).json({ error: SIN_MANDO, motivo: 'mando' });
     if (req.body.libre) {
       if (q.tomadaDe.get(req.unidad)) return res.status(409).json({ error: 'Primero termina la carrera que tomaste', motivo: 'tomada' });
-      q.desmarcar.run(req.unidad);
-    } else q.marcar.run(req.unidad, Date.now());
+      q.desmarcar.run(req.unidad); q.entrarACola.run(req.unidad, Date.now());
+    } else { q.marcar.run(req.unidad, Date.now()); if (!q.tomadaDe.get(req.unidad)) q.dejarCola.run(req.unidad); }
     if (u) emitirEstado(u.routeId);
     res.json({ ok: true, libre: req.body.libre });
   });
@@ -571,9 +758,10 @@ function montarCarreras(app, {
   // turno a otro. La carrera TOMADA no se toca: hay un cliente esperando, y la
   // central la ve y la cancela.
   function alCambiarPresencia(vehicleId, estado) {
-    if (estado === 'ruta') return;
+    if (estado === 'ruta') { if (despacha(vehicleOf(vehicleId)?.routeId)) q.entrarACola.run(vehicleId, Date.now()); return; }
     const o = q.vivaDeUnidad.get(vehicleId);
     if (o) soltar(o, 'retirada');
+    q.dejarCola.run(vehicleId);
     if (estado === 'fuera') q.desmarcar.run(vehicleId);
   }
 
@@ -609,7 +797,7 @@ function montarCarreras(app, {
   limpiarAudio();
   setInterval(limpiarAudio, Math.min(10 * 60_000, Math.max(1000, AUDIO_GUARDA_MS))).unref();
 
-  return { alCambiarPresencia, conLibre, despacha, estadoPara };
+  return { modalidadDeEmpresa, alCambiarPresencia, conLibre, despacha, estadoPara };
 }
 
 module.exports = { montarCarreras, AUDIO_MAX, REFERENCIA_MAX };
