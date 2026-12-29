@@ -27,15 +27,34 @@
   .centro { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
   /* El letrero de techo: encendido es LIBRE, apagado es que no te llegan
      carreras, y con el borde cortado es que todavía no se sabe. Se lee por la
-     palabra y por el relleno, no sólo por el color. */
-  .letrero { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; }
-  .letrero .caja { width: 100%; padding: 14px 8px 18px; border-radius: 26px 26px 14px 14px; border: 4px solid currentColor; display: grid; gap: 4px; }
-  .letrero small { font-size: 17px; font-weight: 700; line-height: 1.2; }
-  .letrero h1 { white-space: nowrap; }
-  .letrero svg { width: min(74%, 34vh); height: auto; }
-  .letrero.duda .caja { border-style: dashed; }
-  .letrero.prendido .caja { background: var(--libreTinta); border-color: var(--libreTinta); color: var(--libreFondo); box-shadow: 0 0 0 7px rgb(255 255 255 / .16), 0 0 56px 6px rgb(255 255 255 / .4); }
-  :root[data-tema=noche] .letrero.prendido .caja { box-shadow: 0 0 0 7px rgb(125 240 106 / .14), 0 0 56px 4px rgb(125 240 106 / .3); }
+     palabra, por la luz y por quién va adentro, no sólo por el color. */
+  .letrero { width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; --toldo: #1668C4; }
+  .auto { position: relative; width: min(88%, 36vh); margin-top: -1px; } .auto svg { display: block; width: 100%; height: auto; }
+  .auto .ch1 { stop-color: #FFFFFF; } .auto .ch2 { stop-color: #D5DEE6; } .auto .ch3 { stop-color: #8C9DAC; } .auto .lz { stop-color: #FFF3B8; } .auto .canto { stroke: #5E7181; stroke-width: 2; }
+  .auto .chofer { fill: #7F9BB0; } .auto .pasajero { fill: #B9CBD8; } .auto .chofer, .auto .pasajero, .derrame { transition: opacity .32s cubic-bezier(0,0,.2,1); }
+  .derrame, .auto .pasajero { opacity: 0; } .prendido .derrame, .dos .auto .pasajero { opacity: 1; } .nadie .auto .chofer { opacity: 0; }
+  :root[data-tema=noche] .auto .ch1 { stop-color: #56687A; } :root[data-tema=noche] .auto .ch2 { stop-color: #2B3845; } :root[data-tema=noche] .auto .ch3 { stop-color: #131B23; } :root[data-tema=noche] .auto .lz { stop-color: #7DF06A; } :root[data-tema=noche] .auto .canto { stroke: #6C8093; }
+  .cartel { position: relative; z-index: 1; width: 100%; transform-origin: 50% 100%; padding-bottom: 12px; }
+  /* Las dos patas de goma y la base de chapa */
+  .cartel::before { content: ''; position: absolute; left: 32%; right: 32%; bottom: 0; height: 16px; background: linear-gradient(90deg, #1B232A 0 18px, transparent 18px calc(100% - 18px), #1B232A calc(100% - 18px)); border-radius: 0 0 4px 4px; }
+  .cartel .caja { position: relative; border-radius: 24px 24px 12px 12px; padding: 6px; background: linear-gradient(#9AA8B4, #46535F 12%, #2A343D 88%, #11171C); box-shadow: 0 6px 12px rgb(0 0 0 / .35); }
+  .cartel .cara { display: grid; align-content: center; gap: 2px; min-height: 96px; padding: 10px 6px 12px; border-radius: 18px 18px 7px 7px; color: #FFFFFF; background: linear-gradient(#3B444C, #252C32 45%, #1A2025); box-shadow: inset 0 3px 8px rgb(0 0 0 / .55), inset 0 -1px 0 rgb(255 255 255 / .16); }
+  .cartel small { font-size: 17px; font-weight: 700; line-height: 1.2; } .cartel .grande { white-space: nowrap; }
+  :root[data-tema=noche] #turno.ocupado .cara { color: #FFD400; }
+  .duda .cara { outline: 3px dashed #FFFFFF; outline-offset: -9px; }
+  /* La cara encendida va encima, con su propia palabra: al prender se
+     cruzan las dos, y al apagar sólo se va la luz: ya no dice «LIBRE» */
+  .luz { position: absolute; inset: 6px; border-radius: 18px 18px 7px 7px; display: grid; align-content: center; padding: 10px 6px 12px; color: #0B6B33; background: radial-gradient(ellipse at 50% 50%, #FFFFFF 55%, #FFF6D2); box-shadow: 0 0 46px 8px rgb(255 246 200 / .6), inset 0 0 14px rgb(255 226 130 / .8); opacity: 0; }
+  :root[data-tema=noche] .luz { color: #03240F; background: radial-gradient(ellipse at 50% 50%, #A9FA96 45%, #7DF06A); box-shadow: 0 0 46px 6px rgb(125 240 106 / .4), inset 0 0 14px rgb(230 255 220 / .7); }
+  .prendido .luz { opacity: 1; } .letrero:not(.prendido) .luz { color: transparent; }
+  /* El reflejo del acrílico */
+  .cartel .caja::after { content: ''; position: absolute; left: 14px; right: 14px; top: 9px; height: 20%; border-radius: 14px 14px 40% 40%; background: linear-gradient(rgb(255 255 255 / .34), rgb(255 255 255 / .04)); pointer-events: none; }
+  /* El taxímetro en el tablero: lo que lleva hoy, contado por el servidor */
+  .metro { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; gap: 14px; padding: 5px 12px 6px; border-radius: 9px; border: 2px solid #4A5866; background: #0A0C0E; color: #FFC23D; box-shadow: 0 3px 8px rgb(0 0 0 / .6), inset 0 0 10px rgb(255 160 0 / .16); white-space: nowrap; }
+  .metro span { display: grid; justify-items: center; font-size: 13px; font-weight: 700; line-height: 1.15; color: #E9D9B4; } .metro b { font-size: 23px; line-height: 1.05; color: #FFC23D; text-shadow: 0 0 8px rgb(255 170 0 / .55); }
+  /* Con pasajero el auto va cargado: queda un poco más abajo */
+  .carroceria { width: 100%; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; } .dos .carroceria { transform: translateY(6px); }
+  #puerta .auto { max-height: 104px; overflow: hidden; } .centro:has(#t-aviso:not([hidden])) .auto { max-height: 60px; overflow: hidden; } .centro:has(#t-aviso:not([hidden])) .metro { display: none; }
   .grande { font-size: clamp(44px, 17vw, 120px); line-height: .95; margin: 0; }
   .sub { font-size: 20px; line-height: 1.35; margin: 0; max-width: 26ch; text-wrap: balance; }
   .boton { width: 100%; min-height: 88px; border-radius: 22px; font-size: 26px; line-height: 1.1; flex: none; }
@@ -157,8 +176,9 @@
   dialog .tres { display: grid; gap: 10px; } dialog .tres button { min-height: 64px; font-size: 20px; }
   .ayuda dt { font-weight: 800; margin-top: 14px; } .ayuda dd { margin: 2px 0 0; color: var(--fg2); }
 
+  @media (max-height: 650px) { .auto { max-height: 64px; overflow: hidden; } .metro { display: none; } }
   @media (max-height: 620px) { .boton { min-height: 68px; } .fila > * { min-height: 50px; } #tomada .boton { min-height: 60px; } .riel div { min-height: 84px; } .riel i { width: 68px; height: 68px; margin: -34px; }
-    #hoja .grande { font-size: 56px; } .grande { font-size: clamp(40px, 13vw, 72px); } .centro { gap: 6px; } #sos { height: 52px; margin: 6px 16px; } #nav button { min-height: 52px; } .letrero svg { display: none; } .letrero .caja { padding: 6px 8px 8px; } .grande[data-largo=medio] { font-size: clamp(36px, 11vw, 64px); } .grande[data-largo=largo] { font-size: clamp(28px, 9vw, 56px); } }
+    #hoja .grande { font-size: 56px; } .grande { font-size: clamp(40px, 13vw, 72px); } .centro { gap: 6px; } #sos { height: 52px; margin: 6px 16px; } #nav button { min-height: 52px; } .auto { display: none; } .cartel .cara { min-height: 72px; padding: 4px 6px 6px; } .cartel { padding-bottom: 4px; } .grande[data-largo=medio] { font-size: clamp(36px, 11vw, 64px); } .grande[data-largo=largo] { font-size: clamp(28px, 9vw, 56px); } }
   @media (min-width: 700px) { #turno .fila, #turno .boton, #puerta .boton, #puerta .fila, #tomada .pie, #sos, #nav { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; } .franja { justify-content: center; } .franja span { flex: 0 1 auto; } }
 </style>
 </head>
@@ -171,7 +191,7 @@
     <button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
   <div class="centro">
     <div id="p-aviso" class="aviso" role="alert" hidden></div>
-    <div class="letrero"><div class="caja"><small>Tu unidad</small><h1 class="grande titular" id="p-unidad"></h1></div><span data-techo style="display:contents"></span></div>
+    <div class="letrero nadie"><div class="carroceria"><div class="cartel"><div class="caja"><div class="cara"><small>Tu unidad</small><h1 class="grande titular" id="p-unidad"></h1></div></div></div><div class="auto"><span data-techo></span></div></div></div>
     <ul class="revisar" id="p-revisar"></ul>
     <p id="p-practica" class="sub" style="font-size:16px" hidden>Es una demo: apareces en Juliaca, estés donde estés.</p>
   </div>
@@ -184,7 +204,8 @@
     <button class="redondo" data-tema aria-label="Cambiar entre día, noche y automática"></button><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
   <div class="centro" role="status">
     <div class="aviso" id="t-aviso" hidden></div>
-    <div class="letrero" id="t-letrero"><div class="caja"><h1 class="grande titular" id="t-titulo"></h1></div><span data-techo style="display:contents"></span></div>
+    <div class="letrero" id="t-letrero"><div class="carroceria"><div class="cartel"><div class="caja"><div class="cara"><h1 class="grande titular" id="t-titulo"></h1></div><div class="luz grande titular" data-largo="corto" aria-hidden="true">LIBRE</div></div></div>
+      <div class="auto"><span data-techo></span><div class="metro" id="t-metro" hidden><span><b class="dato" id="t-horas"></b>horas hoy</span><span><b class="dato" id="t-hechas"></b>carreras</span></div></div></div></div>
     <p class="sub" id="t-sub"></p>
   </div>
   <button class="boton titular" id="cambiar"></button>
@@ -349,7 +370,7 @@ function mostrarIngreso(aviso) {
 function abrir(d) {
   yo = d; modalidad = d.modalidad; unidad = d.vehicleId || d.unitId;
   { const i = document.querySelector('[data-tab=turno] svg'); if (i && VEHICULOS[modalidad?.icono]) i.outerHTML = VEHICULOS[modalidad.icono]; }
-  for (const t of document.querySelectorAll('[data-techo]')) t.innerHTML = TECHOS[modalidad?.icono] || TECHOS.auto;
+  document.querySelectorAll('[data-techo]').forEach((t, i) => { t.innerHTML = (TECHOS[modalidad?.icono] || TECHOS.auto)(i); });
   marca = d.marca || { nombre: d.companyName, central: d.central, serenazgo: d.serenazgo };
   mostrarPuerta();
   // El teléfono de la central queda guardado: hace falta justo cuando no hay datos
@@ -382,7 +403,7 @@ $('salir').addEventListener('click', () => { RT.logout(yo.token); RT.olvidarSesi
 // Este toque es el que habilita el sonido: sin él, el navegador calla la voz
 $('empezar').addEventListener('click', () => {
   habilitarSonido(); retenerPantalla();
-  enTurno = true; empezo = performance.now(); sinMando = 0; gpsMal = null; socketVivo = false;
+  enTurno = true; letrero = ''; empezo = performance.now(); sinMando = 0; gpsMal = null; socketVivo = false;
   setTimeout(pintar, 4100);
   RT.on('status', ({ connected }) => { socketVivo = connected; pintar(); if (connected) sincronizar(); });
   RT.on('state', (s) => {
@@ -642,7 +663,7 @@ for (const b of document.querySelectorAll('[data-tab]')) {
 }
 let deHoy = null;
 async function traerHoy() {
-  try { deHoy = await api('GET', '/mi-carrera/hoy', yo.token); } catch { return; }
+  try { const r = await api('GET', '/mi-carrera/hoy', yo.token); deHoy = { ...r, alas: performance.now() }; } catch { return; }
   pintarHoy(); pintar();
 }
 function pintarHoy() {
@@ -924,7 +945,7 @@ const AYUDA = [
   ['Libre y ocupado', 'Libre: la central te ve y te puede mandar una carrera. Ocupado: subiste a alguien en la calle y no te llegan.'],
   ['Cuando suena una carrera', 'Desliza a la derecha para tomarla o a la izquierda para dejarla. Tiene que pasar la mitad de la pantalla.'],
   ['Durante la carrera', 'El botón grande siempre es el paso que sigue: ya llegué, cliente a bordo, terminé. Si te adelantaste, «Volver un paso».'],
-  ['El letrero', 'Encendido: estás libre. Apagado: no te llegan carreras. Con el borde cortado: todavía no se sabe.'],
+  ['El letrero', 'Encendido: estás libre. Apagado: no te llegan carreras. Con el borde cortado: todavía no se sabe. En el tablero, tus horas y tus carreras de hoy.'],
   ['El mapa', 'Está quieto y te sigue, para que un roce no lo mueva. Toca «Toca para mover el mapa» si quieres mirar otra parte.'],
   ['Ausente', 'Para comer o cargar combustible. La central te sigue viendo en el mapa, pero no te manda carreras.'],
   ['Sin señal', 'La pantalla lo dice y se conecta sola. Una carrera que ya tomaste sigue siendo tuya.'],
@@ -944,6 +965,42 @@ $('probar').addEventListener('click', () => { habilitarSonido(); vibrar([200, 10
 
 // ─── LO QUE SE VE ────────────────────────────────────────────
 function texto(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
+// ─── EL LETRERO SE PRENDE Y EL AUTO SE MUEVE ─────────────────
+// Un resorte de verdad (masa 1, solución exacta): sale de `de`, va a `a` y
+// arranca con el empujón `v`. Así el que sube hunde el auto, y al bajar lo
+// suelta; el letrero, que va atornillado arriba, se bambolea más rápido.
+function resorte(de, a, v, w, z, ms) {
+  const wd = w * Math.sqrt(1 - z * z), A = de - a, B = (v + z * w * A) / wd, puntos = [];
+  for (let i = 0; i <= 40; i++) { const t = ms / 1000 * i / 40; puntos.push(i === 40 ? a : a + Math.exp(-z * w * t) * (A * Math.cos(wd * t) + B * Math.sin(wd * t))); }
+  return puntos;
+}
+let letrero = '';
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+function ponerLetrero(luz, quien) {
+  const ahora = luz + ' ' + quien, antes = letrero; if (ahora === antes) return;
+  letrero = ahora; const L = $('t-letrero');
+  L.className = 'letrero ' + ahora;
+  const carro = L.querySelector('.carroceria'), cartel = L.querySelector('.cartel'), cara = L.querySelector('.luz');
+  // Un cambio a mitad de otro sigue desde donde está, sin saltar
+  const y0 = new DOMMatrix(getComputedStyle(carro).transform).m42 || 0, luz0 = Number(getComputedStyle(cara).opacity), corria = carro.getAnimations().length > 0;
+  for (const x of [carro, cartel, cara]) for (const an of x.getAnimations()) an.cancel();
+  if (!antes || quieto.matches) return;
+  const prende = luz === 'prendido', prendia = antes.startsWith('prendido'), peso = (q) => q.endsWith('dos') ? 6 : 0;
+  if (prende !== prendia) cara.animate(prende
+    ? [{ opacity: 0 }, { opacity: .75, offset: .12 }, { opacity: .2, offset: .24 }, { opacity: 1, offset: .5 }, { opacity: .86, offset: .7 }, { opacity: 1 }]   // el tubo parpadea una vez y agarra
+    : [{ opacity: corria ? luz0 : 1 }, { opacity: .3, offset: .35 }, { opacity: 0 }], { duration: prende ? 480 : 200, easing: 'linear' });
+  // Sube o baja alguien: se hunde de un lado. Sin gente de por medio, apenas acusa el toque
+  const sube = quien === 'dos', cambia = !antes.endsWith(quien), y = resorte(corria ? y0 : peso(antes), peso(ahora), sube ? 190 : cambia ? -130 : 45, 15, .24, 1100), g = resorte(0, 0, sube ? -16 : cambia ? 11 : 3, 13, .26, 1100), c = resorte(0, 0, sube ? 46 : cambia ? -34 : 14, 24, .16, 1000);
+  carro.animate(y.map((v, i) => ({ transform: `translateY(${v.toFixed(2)}px) rotate(${g[i].toFixed(3)}deg)` })), 1100);
+  cartel.animate(c.map(v => ({ transform: `rotate(${v.toFixed(3)}deg)` })), 1000);
+}
+// Lo de hoy: las horas que contó el servidor más lo que va desde que contestó
+function pintarMetro() {
+  const h = deHoy && deHoy.segundos != null; $('t-metro').hidden = !h; if (!h) return;
+  const m = Math.floor((deHoy.segundos + (servidor ? (performance.now() - deHoy.alas) / 1000 : 0)) / 60);
+  texto('t-horas', `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`); texto('t-hechas', String(deHoy.terminadas));
+}
+setInterval(() => { if (enTurno && !document.hidden && !$('turno').hidden) pintarMetro(); }, 10_000);
 // Una palabra del letrero, tan grande como entre en una línea
 function letra(id, t) { texto(id, t); const n = String(t).length; $(id).dataset.largo = n < 6 ? 'corto' : n < 9 ? 'medio' : 'largo'; }
 function pintar() {
@@ -959,7 +1016,7 @@ function pintar() {
   if (tab === 'mapa') { ver('plano'); pintarPlano(); return; }
   if (tab !== 'turno') { ver(tab); return; }
   if (carrera) {
-    ver('tomada');
+    ver('tomada'); letrero = 'apagado dos';   // al terminar, el letrero se prende otra vez
     const n = pasoDe(carrera), p = PASOS[n], horas = [carrera.tomadaEn, carrera.llegoEn, carrera.abordoEn];
     const pasos = [...PASOS.map(x => x.corto), 'Terminé'].map((t, i) => `<li class="${i < n ? 'hecho' : i === n ? 'ahora' : ''}" ${i === n ? 'aria-current="step"' : ''}>${t}${i <= n && horas[i] ? `<br><span class="dato">${hora(horas[i])}</span>` : ''}</li>`).join('');
     if ($('c-pasos').html !== pasos) { $('c-pasos').innerHTML = pasos; $('c-pasos').html = pasos; }
@@ -987,12 +1044,11 @@ function pintar() {
     : sinRed() ? { t: 'Sin red', s: 'No te pueden llegar carreras. Se conecta solo apenas haya señal.' }
     : !servidor ? { t: 'Espera…', s: 'Avisando a la central que empezaste.' }
     : gpsMal && libre && !servidor.ausente ? { t: 'Sin GPS', s: 'La central no te ve en el mapa. Prende la ubicación del teléfono y da permiso.', boton: true }
-    : servidor.ausente ? { t: 'AUSENTE', s: 'La central te ve, pero no te manda carreras.', letrero: 'apagado', volver: true }
+    : servidor.ausente ? { t: 'AUSENTE', s: 'La central te ve, pero no te manda carreras.', letrero: 'apagado', quien: 'nadie', volver: true }
     : libre ? { t: 'LIBRE', s: 'La central te ve. Espera la voz.', letrero: 'prendido', clase: 'libre', boton: true }
-    : { t: 'OCUPADO', s: 'No te llegan carreras.', letrero: 'apagado', clase: 'ocupado', boton: true };
+    : { t: 'OCUPADO', s: 'No te llegan carreras.', letrero: 'apagado', quien: 'dos', clase: 'ocupado', boton: true };
   $('turno').className = 'pantalla ' + (v.clase || '');
-  $('t-letrero').className = 'letrero ' + (v.letrero || 'duda');
-  letra('t-titulo', v.t); texto('t-sub', v.s);
+  letra('t-titulo', v.t); ponerLetrero(v.letrero || 'duda', v.quien || 'uno'); pintarMetro(); texto('t-sub', v.s);
   texto('t-aviso', nota || ''); $('t-aviso').hidden = !nota;
   $('cambiar').hidden = !v.boton && !v.volver; $('cambiar').disabled = ocupadoPidiendo;
   texto('cambiar', ocupadoPidiendo ? 'Avisando…' : v.volver ? 'Volver al turno' : libre ? 'Estoy ocupado' : 'Estoy libre');

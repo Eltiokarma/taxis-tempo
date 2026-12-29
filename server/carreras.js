@@ -735,7 +735,7 @@ function montarCarreras(app, {
   // cliente no es para mirarlo después.
   app.get('/mi-carrera/hoy', conductor, (req, res) => {
     const filas = q.deLaPersona.all(req.conductor.unitId, req.conductor.companyId, new Date().setHours(0, 0, 0, 0));
-    res.json({
+    res.json({ segundos: horasDe(req.conductor.unitId, new Date().setHours(0, 0, 0, 0)),
       terminadas: filas.filter(c => c.estado === 'terminada' && !c.sinCliente).length,
       carreras: filas.map(c => ({ id: c.id, estado: c.estado, sinCliente: !!c.sinCliente, vehicleId: c.vehicleId, referencia: c.referencia,
         tomadaEn: c.tomadaEn, llegoEn: c.llegoEn, abordoEn: c.abordoEn, cerradaEn: c.cerradaEn })),

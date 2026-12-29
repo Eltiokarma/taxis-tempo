@@ -101,11 +101,24 @@
     auto: trazo('<path d="M3 16v-3l2-1 2-5h9l3 5 2 1v3h-2M9 16h6M3 16h2"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>'),
     mototaxi: trazo('<path d="M8 17V6h9q3 4 3 9M8 6 4 13M4 15l0-2h4M8 12h12"/><circle cx="4.5" cy="17.5" r="2"/><circle cx="18" cy="17.5" r="2"/><path d="M8 17h8"/>'),
   };
-  // Lo que se ve del vehículo debajo del letrero de techo del conductor
-  const techo = (d) => `<svg viewBox="0 0 300 70" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M116 0v12M184 0v12"/>${d}</svg>`;
+  // El vehículo de frente, debajo del letrero de techo del conductor. Lo que
+  // cambia entre un taxi y un mototaxi es esta tabla. Adentro va la gente: el
+  // que maneja, y el pasajero cuando está ocupado. `n` separa los degradados
+  // de cada copia: dos iguales en la página comparten el de la primera.
+  const busto = (clase, x, y, k) => `<g class="${clase}" transform="translate(${x} ${y}) scale(${k})"><ellipse rx="12.500" ry="15"/><path d="M-6 10V20Q-31 23-34 62H34Q31 23 6 20V10z"/></g>`;
+  const frente = ({ carro, vidrio, extra, chofer, pasajero }) => (n) => `<svg viewBox="0 0 320 178" aria-hidden="true">
+    <defs><linearGradient id="chapa${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ch1"/><stop offset=".35" class="ch2"/><stop offset="1" class="ch3"/></linearGradient>
+      <linearGradient id="vidrio${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23394A"/><stop offset="1" stop-color="#0B141C"/></linearGradient>
+      <radialGradient id="luz${n}" cx=".5" cy="0" r=".62"><stop offset="0" class="lz" stop-opacity=".95"/><stop offset="1" class="lz" stop-opacity="0"/></radialGradient>
+      <clipPath id="hueco${n}"><path d="${vidrio}"/></clipPath></defs>
+    <path d="${carro}" fill="url(#chapa${n})" class="canto"/><path d="${carro}" fill="url(#luz${n})" class="derrame"/>
+    <path d="${vidrio}" fill="url(#vidrio${n})" stroke="#0B141C" stroke-width="3"/>
+    <g clip-path="url(#hueco${n})">${busto('pasajero', ...pasajero)}${busto('chofer', ...chofer)}<path d="M96 24L30 190h36L142 24z" fill="#fff" opacity=".07"/></g>${extra}</svg>`;
   const TECHOS = {
-    auto: techo('<path d="M14 67Q58 14 108 12h84q50 2 94 55M52 67q32-38 66-38h64q34 0 66 38"/>'),
-    mototaxi: techo('<path d="M30 40q4-28 38-28h164q34 0 38 28zM30 40q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0q15 15 30 0M48 52v15M252 52v15"/>'),
+    auto: frente({ carro: 'M12 178Q46 56 90 24Q108 10 160 10T230 24Q274 56 308 178z', vidrio: 'M38 178Q66 64 100 41Q116 31 160 31T220 41Q254 64 282 178z',
+      extra: '<path d="M98 19Q118 13 160 13T222 19" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/><rect x="142" y="36" width="36" height="11" rx="5" fill="#0B141C" stroke="#4A6274" stroke-width="1.5"/>', chofer: [204, 70, 1], pasajero: [116, 74, .88] }),
+    mototaxi: frente({ carro: 'M34 50Q38 10 78 10H242Q282 10 286 50L278 60L292 178H28L42 60z', vidrio: 'M58 62H262L274 178H46z',
+      extra: '<path d="M34 48q15.750 17 31.500 0q15.750 17 31.500 0q15.750 17 31.500 0q15.750 17 31.500 0q15.750 17 31.500 0q15.750 17 31.500 0q15.750 17 31.500 0q15.750 17 31.500 0L280 34H40z" fill="var(--toldo)"/><path d="M60 15H260" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>', chofer: [186, 86, .9], pasajero: [110, 89, .78] }),
   };
   const DIBUJO = {
     ojo: trazo('<path d="M2 12q10-14 20 0q-10 14-20 0z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),

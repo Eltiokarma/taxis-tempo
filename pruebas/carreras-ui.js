@@ -146,6 +146,7 @@ async function empresa(id, tipo, letra, cuantas) {
     await foto(c, sello + '-conductor-1-puerta');
     await c.click('#empezar');
     ok(T('empezar turno: LIBRE a pantalla completa'), await seLee(c, '#t-titulo', /^LIBRE$/));
+    ok(T('el taxímetro del tablero dice sus horas y carreras de hoy'), await seLee(c, '#t-metro', /^\d+:\d\d\s*horas hoy\s*\d+\s*carreras$/), await c.innerText('#t-letrero'));
     ok(T('el letrero de techo está encendido'), /prendido/.test(await c.getAttribute('#t-letrero', 'class')));
     await foto(c, sello + '-conductor-2-libre');
 
@@ -365,6 +366,7 @@ async function empresa(id, tipo, letra, cuantas) {
     // ── ocupado, y sin red en la pantalla grande ──
     await sleep(300); await c.click('#cambiar');
     ok(T('un toque: OCUPADO'), await seLee(c, '#t-titulo', /^OCUPADO$/));
+    ok(T('con pasajero el auto queda cargado; sin movimiento si se pidió menos'), await hasta(() => c.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('#t-letrero .carroceria')).transform).m42 === 6)) && await (async () => { await c.emulateMedia({ reducedMotion: 'reduce' }); const n = await c.evaluate(() => { ponerLetrero('prendido', 'uno'); const x = document.querySelector('#t-letrero').getAnimations({ subtree: true }).filter(a => !(a instanceof CSSTransition)).length; ponerLetrero('apagado', 'dos'); return x; }); await c.emulateMedia({ reducedMotion: null }); return n === 0; })());
     ok(T('y el letrero se apaga'), /apagado/.test(await c.getAttribute('#t-letrero', 'class')));
     ok(T('y la central lo ve ocupado'), await hasta(async () => (await vistos())[A].clase === 'ocupada'));
     await foto(c, sello + '-conductor-5-ocupado');
