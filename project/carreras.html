@@ -51,7 +51,7 @@
     #sinred { grid-area: aviso; padding: 8px 14px; }
     header { flex-wrap: wrap; padding: 6px 14px; } header h1 { flex: 1; font-size: 16px; }
     #leyenda { order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 4px; }
-    #leyenda b { display: none; }
+    #leyenda > span { flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.1; }
     #panel { border: 0; border-top: 1px solid var(--line); padding: 16px 14px 24px; }
     h2 { font-size: 20px; } #hablar { min-height: 108px; }
   }
@@ -72,8 +72,8 @@
 </div>
 <script src="config.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="realtime.js"></script>
 <script src="carreras-comun.js"></script>
+<script src="realtime.js"></script>
 <script>
 'use strict';
 // La central de taxis: tres pasos y ninguno se escribe. Toca dónde está el
@@ -123,7 +123,7 @@ function salir(aviso) {
   mostrarIngreso(aviso);
 }
 async function abrir(d) {
-  yo = d;
+  yo = d; carreras.clear(); plazos.clear(); elegida = null; punto = null; nota = null; pintado = null;
   let r;
   try { r = await pedir('GET', '/admin/carreras'); }
   catch (e) {
@@ -154,7 +154,7 @@ async function abrir(d) {
   RT.connect({ token: d.token, unitId: d.unitId, gps: false });
   pintar();
 }
-const refrescar = () => pedir('GET', '/admin/carreras').then(r => recibirLista(r.carreras)).catch(() => {});
+const refrescar = () => { const habia = [...carreras.keys()]; return pedir('GET', '/admin/carreras').then(r => recibirLista(r.carreras, habia)).catch(() => {}); };
 
 // ─── EL MAPA ─────────────────────────────────────────────────
 const marcas = new Map();
@@ -196,13 +196,21 @@ function pintarCliente() {
 }
 
 // ─── LO QUE LLEGA ────────────────────────────────────────────
+// El socket y las respuestas HTTP no llegan en orden: la respuesta de «Mandar»
+// puede venir después del aviso de que ya la dejaron. Una carrera sólo avanza
+// —cada oferta cerrada suma un intento—, así que lo atrasado se reconoce.
+const cerradas = new Set();
+const avance = (c) => c.intentos.length * 10 + { pendiente: 0, ofrecida: 2, tomada: 4, terminada: 6, cancelada: 6 }[c.estado] + (c.oferta && c.oferta.recibidaEn ? 1 : 0);
 function anotar(c) {
+  const tengo = carreras.get(c.id);
+  if (cerradas.has(c.id) || (tengo && avance(c) < avance(tengo))) return;
   if (c.oferta && !plazos.has(c.oferta.ofertaId)) plazos.set(c.oferta.ofertaId, plazo(c.oferta.restanMs, c.oferta.esperaMs));
-  if (c.estado === 'terminada' || c.estado === 'cancelada') carreras.delete(c.id);
+  if (c.estado === 'terminada' || c.estado === 'cancelada') { cerradas.add(c.id); carreras.delete(c.id); }
   else carreras.set(c.id, c);
 }
-function recibirLista(lista) {
-  carreras.clear(); plazos.clear();
+function recibirLista(lista, habia = []) {
+  // Falta en la lista y ya estaba al pedirla: se cerró mientras no había red
+  for (const id of habia) if (!lista.some(c => c.id === id)) carreras.delete(id);
   lista.forEach(anotar);
   if (elegida != null && !carreras.has(elegida)) { elegida = null; cercanos = null; }
   pintar();
@@ -210,6 +218,7 @@ function recibirLista(lista) {
 const CIERRE = { deja: 'la dejó', vencida: 'no contestó', retirada: 'salió de turno' };
 function recibir(c) {
   const antes = carreras.get(c.id);
+  if (cerradas.has(c.id) || (antes && avance(c) < avance(antes))) return;
   anotar(c);
   if (c.id === elegida) {
     if (!carreras.has(c.id)) {
@@ -365,7 +374,7 @@ $('panel').addEventListener('click', (ev) => {
     // Hablar de nuevo es otra carrera en el mismo lugar: la voz no se edita
     case 'regrabar': if (c) hacer(b, async () => {
       await pedir('POST', `/admin/carreras/${c.id}/cancelar`, {});
-      carreras.delete(c.id); elegida = null; cercanos = null; nota = null;
+      cerradas.add(c.id); carreras.delete(c.id); elegida = null; cercanos = null; nota = null;
       punto = { lat: c.lat, lng: c.lng }; borrador = c.referencia || '';
     }); break;
     case 'subir': subir(vozSinSubir); break;

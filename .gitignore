@@ -51,3 +51,8 @@ manual/*.synctex.gz
 
 # Auditoría de UI: lo que deja medir.js (capturas y JSON); se regenera
 auditoria-ui/medidas/
+
+# La base de la demostración (DEMO.md)
+/demo.db
+/demo.db-wal
+/demo.db-shm

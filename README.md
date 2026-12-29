@@ -834,6 +834,29 @@ su tamaño (rutas, flota, personas, cuentas de despacho, unidades en línea),
 y la gerencia puede corregir nombre, RUC y contacto. El código no se
 toca: de él cuelga todo lo demás.
 
+### Tipo de empresa: ruta, taxi o mototaxi
+
+`companies.tipo` dice cómo trabaja (`ruta` de fábrica). Se elige al dar el alta
+por consola, con `--tipo taxi` o `--tipo mototaxi`. Todo lo que separa a un
+taxi de un mototaxi —palabras, dibujo, cuánto suena una carrera, cuántas
+unidades se proponen y qué cuenta como cerca— está en la tabla de
+`server/modalidades.js`; un `if` con el nombre del tipo en otro archivo hace
+fallar la suite `carreras`. Los plazos y distancias de arranque son un supuesto.
+
+Una empresa que **despacha** no usa la app del chofer ni el panel de Despacho:
+
+- **`carreras.html`** — la central. Toca en el mapa dónde está el cliente,
+  mantiene apretado para hablar y manda la carrera a la unidad más cercana.
+- **`conductor.html`** — el conductor. LIBRE u OCUPADO a pantalla completa; la
+  carrera llega con tono, vibración y la voz sola, y se contesta deslizando.
+
+Su flota va en UNA ruta sin trazado que hace de grupo. Las reglas están en
+`server/carreras.js`: una sola oferta viva por carrera y por unidad, el
+vencimiento lo decide el servidor, y la voz va sólo a la unidad que la recibe y
+se borra 24 h después de cerrar (`CARRERA_AUDIO_MS`). Una empresa de ruta no
+nota nada de esto: sus respuestas no cambian y esos endpoints le dan 404.
+Para verlo andar con doce unidades inventadas: `DEMO.md`.
+
 ## Quién puede qué (la línea entre los dos paneles)
 
 Hay dos paneles y **no se pisan**. La regla que ordena todo: **la estructura

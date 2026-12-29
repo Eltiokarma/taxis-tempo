@@ -7,6 +7,11 @@
 (function () {
   'use strict';
 
+  // Abierta sin red, config.js no llega (nunca se cachea) y realtime.js se iría
+  // al servidor que trae escrito. Estas pantallas hablan sólo con el suyo; por
+  // eso este archivo se carga ANTES que realtime.js.
+  if (!window.REALTIME_SERVER_URL) window.REALTIME_SERVER_URL = location.origin.replace(/^http/, 'ws');
+
   const JULIACA = [-15.4950, -70.1330];
 
   // ─── Pedidos ───────────────────────────────────────────────

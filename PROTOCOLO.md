@@ -926,6 +926,42 @@ no, aunque haya **avisos** (`disco_poco`, `respaldo_nunca`, `respaldo_viejo`,
 demo). Sin números ni rutas: eso está en el panel del creador. Las apps no lo
 usan; es para el monitor externo y el healthcheck del despliegue.
 
+## 4decies. Las carreras (taxi y mototaxi)
+
+Sólo en empresas que despachan; para el resto, 404. El login de estas empresas
+trae `modalidad` (`server/modalidades.js`) y su `state` agrega `libre` a cada
+unidad. Las de ruta no reciben ninguno de los dos.
+
+**Central** (`requireDispatch`):
+
+| Pedido | Qué hace |
+|---|---|
+| `POST /admin/carreras` `{lat, lng, audio?, referencia?}` | Crea. Pide voz o referencia (140 letras). Voz de más de 700 000 caracteres: 413 |
+| `GET /admin/carreras` | Las abiertas, y la `modalidad` |
+| `GET /admin/carreras/:id/cercanos` | Libres y con señal, por distancia recta. Las que ya contestaron ésta, al final |
+| `POST /admin/carreras/:id/ofrecer` `{vehicleId}` | La ofrece a una. 409 con `motivo` si ya está sonando, tomada, o la unidad no puede |
+| `POST /admin/carreras/:id/cancelar` | Desde pendiente, ofrecida o tomada |
+
+**Conductor** (contesta sólo quien tiene el mando de la unidad):
+
+| Pedido | Qué hace |
+|---|---|
+| `GET /mi-carrera` | La verdad completa: `mando`, `libre`, `oferta`, `carrera`. Se pide al abrir y cada vez que vuelve la red |
+| `POST /mi-carrera/recibida` `{ofertaId}` | Le llegó al teléfono |
+| `POST /mi-carrera/responder` `{ofertaId, toma}` | Repetirlo no lo repite. Tarde: 409 con `motivo` |
+| `POST /mi-carrera/terminar` `{carreraId?}` | Cierra la tomada y queda libre |
+| `POST /disponible` `{libre}` | Ocupado o libre a mano |
+
+**WebSocket.** Al conductor con el mando: `carrera_oferta` (con la voz y
+`restanMs`, para no depender de la hora del teléfono) y `carrera_retirada`
+`{ofertaId, carreraId, motivo}`. A la central: `carrera_cambio` `{carrera}`,
+sin la voz. Un `carrera_cambio` y la respuesta HTTP que lo causó pueden llegar
+en cualquier orden: vale el de más `intentos`.
+
+La voz viaja como `data:` y por eso el CSP lleva
+`media-src 'self' data: blob:`. Sin eso Chromium la rechaza sin que el servidor
+se entere; se comprobó antes de construir y lo vigila `carreras-ui`.
+
 ## 5. Reconexión y caídas
 
 - La app web reconecta **cada 3 s** (`project/realtime.js`) y al volver a

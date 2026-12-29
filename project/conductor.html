@@ -45,10 +45,13 @@
   #hoja .ref { font-size: 24px; font-weight: 700; margin: 0; max-width: 22ch; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
   .repetir { min-height: 72px; border-radius: 36px; padding: 0 28px; font-size: 22px; display: inline-flex; align-items: center; gap: 10px; color: var(--azulTinta); }
   .repetir svg { width: 32px; height: 32px; }
-  .riel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; }
-  .riel div { min-height: 112px; border-radius: 24px; display: grid; place-content: center; text-align: center; font-size: 26px; line-height: 1.1; color: #FFFFFF; }
-  .riel .izq { background: var(--ambarTinta2); } .riel .der { background: var(--verdeTinta); }
-  .riel b { font-size: 34px; display: block; }
+  .riel { position: relative; display: grid; grid-template-columns: 1fr 1fr; flex: none; border-radius: 56px; overflow: hidden; }
+  .riel div { min-height: 112px; display: flex; align-items: center; font-size: 23px; line-height: 1.1; color: #FFFFFF; padding: 0 20px; }
+  .riel .izq { background: var(--ambarTinta2); } .riel .der { background: var(--verdeTinta); justify-content: flex-end; }
+  /* La perilla dice que esto se desliza y no se toca */
+  .riel i { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px; border-radius: 50%; background: #FFFFFF; color: var(--fg); display: grid; place-items: center; animation: invita 1.6s ease-in-out infinite; }
+  .riel i svg { width: 52px; height: 52px; }
+  @keyframes invita { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
 
   #tomada { padding: 0; background: var(--surface); }
   #tomada #mapa { flex: 1; min-height: 0; z-index: 0; }
@@ -59,7 +62,7 @@
   #tomada .repetir { min-height: 60px; padding: 0 20px; font-size: 18px; flex: none; }
   #tomada .aviso { margin: 0; background: var(--ambarFondo); color: var(--ambarTinta2); border: 1px solid var(--ambarBorde); }
   #tomada .boton { background: var(--verdeTinta); color: #FFFFFF; min-height: 100px; }
-  @media (max-height: 560px) { .boton, .riel div { min-height: 84px; } #hoja .grande { font-size: 56px; } .centro { gap: 6px; } }
+  @media (max-height: 560px) { .boton, .riel div { min-height: 84px; } .riel i { width: 68px; height: 68px; margin: -34px; } #hoja .grande { font-size: 56px; } .centro { gap: 6px; } }
 </style>
 </head>
 <body>
@@ -91,14 +94,14 @@
   <div class="detras titular" aria-hidden="true"><span>LA TOMAS</span><span>LA DEJAS</span></div>
   <div id="hoja">
     <div class="barra"><i id="o-barra"></i></div>
-    <div class="cuenta"><span>Carrera nueva</span><span class="dato"><span id="o-segundos"></span> s</span></div>
+    <div class="cuenta"><span id="o-pista">Carrera nueva</span><span><span class="dato" id="o-segundos"></span> s</span></div>
     <div class="centro">
       <p class="sub">Cliente a</p>
       <h1 class="grande titular" id="o-distancia"></h1>
       <p class="ref" id="o-ref"></p>
       <button class="repetir" id="o-repetir"></button>
     </div>
-    <div class="riel titular" aria-hidden="true"><div class="izq"><b>←</b>Dejar</div><div class="der"><b>→</b>Tomar</div></div>
+    <div class="riel titular" aria-hidden="true"><div class="izq">Dejar</div><div class="der">Tomar</div><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg></i></div>
   </div>
 </main>
 
@@ -115,8 +118,8 @@
 <audio id="voz" preload="auto"></audio>
 <script src="config.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="realtime.js"></script>
 <script src="carreras-comun.js"></script>
+<script src="realtime.js"></script>
 <script>
 'use strict';
 // La pantalla del conductor. Mira de reojo y con sol, así que no lee: escucha
@@ -197,7 +200,8 @@ $('empezar').addEventListener('click', () => {
   RT.on('gps', ({ ok, motivo }) => { gpsMal = ok ? null : motivo; pintar(); });
   RT.on('gpsrole', (m) => { if (enTurno && m.reporting === false) mostrarPuerta(m.reason || 'Otra persona tomó esta unidad.'); });
   RT.on('autherror', (m) => sesionTerminada(m.error));
-  RT.on('combi', () => { if (!enTurno) return; mostrarPuerta('La central cambió tu unidad. Empieza turno de nuevo.'); traerUnidad(); });
+  // Llega en cada conexión, con la unidad de hoy: sólo importa si es otra
+  RT.on('combi', (m) => { if (!enTurno || !m.vehicleId || m.vehicleId === unidad) return; mostrarPuerta('La central cambió tu unidad. Empieza turno de nuevo.'); traerUnidad(); });
   RT.on('carrera', alLlegar);
   RT.setPresencia('ruta');
   RT.connect({ token: yo.token, unitId: yo.unitId, progreso: false });
@@ -286,7 +290,7 @@ document.addEventListener('visibilitychange', () => {
 function sonar(o) {
   if (oferta && oferta.ofertaId === o.ofertaId) return;
   oferta = { ...o, reloj: plazo(o.restanMs, o.esperaMs), enviando: null };
-  nota = null;
+  nota = null; $('o-pista').textContent = 'Carrera nueva';
   avisarRecibida(oferta);
   vibrar([500, 200, 500, 200, 500]);
   tono([880, 1175, 880, 1175]);
@@ -348,6 +352,7 @@ function levantar(ev, vale) {
   const dx = ev.clientX - dedo.x, era = dedo.ofertaId;
   dedo = null; $('hoja').classList.add('suelta');
   // El dedo que empezó sobre una carrera no contesta otra que llegó después
+  if (vale && Math.abs(dx) < 12) $('o-pista').textContent = 'Desliza hacia un lado';
   if (vale && oferta && oferta.ofertaId === era && Math.abs(dx) >= innerWidth / 2) responder(dx > 0);
   hoja(0);
 }
@@ -367,7 +372,7 @@ setInterval(() => {
 // ─── LIBRE, OCUPADO, TERMINÉ ─────────────────────────────────
 async function pedir(ruta, cuerpo) {
   if (ocupadoPidiendo) return;
-  ocupadoPidiendo = true; pintar();
+  ocupadoPidiendo = true; nota = null; pintar();
   try { const r = await api('POST', ruta, yo.token, cuerpo); movida++; pedidoFallido = false; return r; }
   catch (e) {
     movida++;
