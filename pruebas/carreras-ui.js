@@ -432,6 +432,23 @@ async function empresa(id, tipo, letra, cuantas) {
       await e.screenshot({ path: `${SHOT}/gerencia-entrega-${ancho}.png` }); await e.click('#hoja [data-cerrar]');
       await e.click(`[data-baja="${dado[0]}"]`); await e.click('[data-hazbaja]');
       ok(G('dar de baja pide confirmar y lo saca'), await hasta(async () => !(await e.innerText('#cuerpo')).includes(dado[0])) && !(await pedir('POST', '/auth/login', null, { user: dado[0], password: dado[1] })).b.token);
+      // La lista de Excel: revisa sin crear, crea, y las claves sirven
+      await e.click('[data-lista]'); await e.setInputFiles('#planilla', { name: 'gente.csv', mimeType: 'text/csv', buffer: Buffer.from(`Nombre;Unidad\nElva Quispe Lima;${emp.id}-9\nSin Unidad;NO-HAY`) });
+      ok(G('la lista se revisa antes de crear'), await seLee(e, '#hoja', /1 cuenta lista y 1 con algo por corregir[\s\S]*NO-HAY/) && !/combi/i.test(await e.innerText('#hoja')) && !(await pedir('GET', '/admin/users', (await login(emp.id + '-G')).token)).b.users.some(u => /Elva/.test(u.name)), await e.innerText('#hoja'));
+      await e.screenshot({ path: `${SHOT}/gerencia-lista-${ancho}.png` });
+      await e.click('[data-crealista]'); await seLee(e, '#hoja', /Una cuenta creada/);
+      const deLista = { usuario: (await e.innerText('#hoja .filas small')).split(' · ')[0], clave: await e.innerText('#hoja .filas b.dato') };
+      const entro = (await pedir('POST', '/auth/login', null, { user: deLista.usuario, password: deLista.clave })).b;
+      ok(G('y la clave de la lista abre'), entro.vehicleId === emp.id + '-9', entro); await e.click('#hoja [data-cerrar]');
+      // Quitar una unidad: con conductor no; se lo cambia y entonces sí
+      await parte('unidades'); await e.click(`[data-quita="${emp.id}-9"]`);
+      ok(G('con conductor no se quita, y dice quién'), await seLee(e, '#hoja', /la maneja Elva/)); await e.click('[data-aconductores]');
+      await e.click(`[data-cambia="${deLista.usuario}"]`); await e.selectOption('[name=a]', emp.v[1]); await e.screenshot({ path: `${SHOT}/gerencia-cambia-${ancho}.png` }); await e.click('#hoja .primario');
+      ok(G('cambia al conductor de unidad'), await hasta(async () => !await e.isVisible('#hoja') && (await pedir('GET', '/admin/users', (await login(emp.id + '-G')).token)).b.users.find(u => u.unitId === deLista.usuario).vehicleId === emp.v[1]));
+      await parte('unidades'); await e.click(`[data-quita="${emp.id}-9"]`); await e.click('[data-hazquita]');
+      ok(G('y la quita'), await hasta(async () => !await e.isVisible('#hoja') && !(await e.innerText('#cuerpo')).includes(emp.id + '-9')));
+      ok(G('nada se sale de ancho con los botones nuevos'), await sobra() <= 0);
+      await parte('conductores'); await e.click(`[data-baja="${deLista.usuario}"]`); await e.click('[data-hazbaja]'); await hasta(async () => !await e.isVisible('#hoja'));
       // Marca y reglas, y que la central las muestre
       await parte('marca'); await e.fill('[name=name]', 'Rápidos del Sur'); await e.click('[data-color="#5B3FA6"]');
       await e.setInputFiles('#archivo', RAIZ + '/project/icon-despacho-192.png');

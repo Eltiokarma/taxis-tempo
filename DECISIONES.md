@@ -30,6 +30,8 @@ Todas se pueden deshacer. Las que conviene confirmar van primero.
 | El mapa del conductor arranca quieto y lo sigue; se mueve sólo si lo pide | En el soporte, un roce se lo llevaba a otro barrio | `soltarPlano` en `project/conductor.html` |
 | Al conductor se le dice qué ve de él la central, con lo que dejó y no contestó | Se lo van a reclamar: que tenga dónde mirarlo | `hojaVeo` en `project/conductor.html` |
 | En la demo no se cambia la contraseña desde Ajustes | Es la misma para todos: el primero dejaba afuera al resto | `FILAS.clave`, igual |
+| Una unidad con conductor no se quita; y su código no lo puede usar después otra empresa | Nadie queda sin unidad sin saberlo, y la historia de una empresa no se mezcla con otra | `/admin/carreras/unidades/:id` y `codigoAjeno` en `server/carreras.js` |
+| La lista de Excel se revisa antes de crear nada | Un error de columna crearía cuentas de más | `revisarLista` en `project/empresa.html` |
 
 ## Pendiente para el dueño del proyecto
 

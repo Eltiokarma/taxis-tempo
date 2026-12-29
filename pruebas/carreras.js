@@ -289,6 +289,12 @@ async function conTipo(tipo, X) {
 
   // ── cómo trabaja la empresa ──
   const ger = (await login(id + '-G')).token;
+  // Quitar una unidad: sólo la gerencia, sólo la suya y sólo si nadie la maneja
+  const gerAjena = (await login(otra + '-G')).token, quitar = (tk, v) => pedir('DELETE', '/admin/carreras/unidades/' + v, tk);
+  await pedir('POST', '/admin/vehicles', ger, { vehicleId: id + '-LIBRE' });
+  ok(T('quitar una unidad: la central 403, otra empresa 404, con conductor 409 y dice quién'), (await quitar(c1, id + '-LIBRE')).s === 403 && (await quitar(gerAjena, id + '-LIBRE')).s === 404
+    && await (async () => { const x = await quitar(ger, V[1]); return x.s === 409 && x.b.motivo === 'gente' && /Todavía la maneja \S/.test(x.b.error); })());
+  ok(T('sin conductor se quita, y no sale más'), (await quitar(ger, id + '-LIBRE')).s === 200 && (await quitar(ger, id + '-LIBRE')).s === 404 && !(await pedir('GET', '/admin/vehicles', ger)).b.vehicles.some(v => v.vehicleId === id + '-LIBRE'));
   ok(T('los ajustes no los cambia la central ni otra empresa'), (await pedir('POST', '/admin/carreras/ajustes', c1, { esperaSeg: 30 })).s === 403 && (await pedir('POST', '/admin/carreras/ajustes', t[V[0]], { esperaSeg: 30 })).s === 403);
   ok(T('un color que no se lee o una espera absurda, 400'), (await pedir('POST', '/admin/carreras/ajustes', ger, { color: '#FFFF00' })).s === 400 && (await pedir('POST', '/admin/carreras/ajustes', ger, { esperaSeg: 2 })).s === 400);
   await pedir('POST', '/admin/carreras/ajustes', ger, { esperaSeg: 45, unidad: 'móvil', unidades: 'móviles', color: '#0B6B33' });
@@ -391,7 +397,7 @@ async function conTipo(tipo, X) {
   for (const [m, ruta, tk, b] of [['GET', '/admin/carreras', lr.token], ['POST', '/admin/carreras', lr.token, { ...CLIENTE, referencia: 'x' }],
     ['GET', '/admin/carreras/1/cercanos', lr.token], ['POST', '/admin/carreras/1/ofrecer', lr.token, { vehicleId: 'R-01' }], ['POST', '/admin/carreras/1/cancelar', lr.token, {}],
     ['GET', '/mi-carrera', lc.token], ['GET', '/mi-carrera/periodo?dias=7', lc.token], ['POST', '/mi-carrera/recibida', lc.token, { ofertaId: 1 }], ['POST', '/mi-carrera/responder', lc.token, { ofertaId: 1, toma: true }],
-    ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/mi-carrera/paso', lc.token, { carreraId: 1, paso: 'llegue' }], ['POST', '/mi-carrera/soltar', lc.token, { carreraId: 1, motivo: 'otro' }], ['GET', '/mi-carrera/hoy', lc.token],
+    ['DELETE', '/admin/carreras/unidades/R-01', lr.token], ['POST', '/mi-carrera/terminar', lc.token, {}], ['POST', '/mi-carrera/paso', lc.token, { carreraId: 1, paso: 'llegue' }], ['POST', '/mi-carrera/soltar', lc.token, { carreraId: 1, motivo: 'otro' }], ['GET', '/mi-carrera/hoy', lc.token],
     ['GET', '/admin/lugares', lr.token], ['GET', '/admin/carreras/ajustes', lr.token], ['GET', '/admin/carreras/periodo', lr.token], ['POST', '/disponible', lc.token, { libre: true }]]) {
     ok(`ruta: ${m} ${ruta} es 404`, (await pedir(m, ruta, tk, b)).s === 404);
   }

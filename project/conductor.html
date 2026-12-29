@@ -222,7 +222,7 @@
   <div class="cab"><div class="quien"><h1 class="titular" id="h-nombre"></h1><span id="h-unidad"></span></div><button class="redondo" data-abre="telefonos" aria-label="Teléfonos de emergencia"></button><button class="redondo" data-abre="ajustes" aria-label="Ajustes"></button></div>
   <div id="h-cuerpo">
     <section class="tarjeta" id="h-periodo" aria-label="Tus horas y tus carreras"></section>
-    <div class="filas"><button data-abre="veo" id="h-veo"></button></div>
+    <div class="renglones"><button data-abre="veo" id="h-veo"></button></div>
     <h2 class="titular" id="h-titulo">Hoy</h2><p id="h-sub" hidden></p>
     <div id="h-lista"></div>
   </div>
@@ -869,7 +869,7 @@ function abrirHoja(titulo, cuerpo) { texto('d-titulo', titulo); $('d-cuerpo').in
 const NOMBRE_TEMA = { dia: 'Día', noche: 'Noche', auto: 'Automática: noche desde las 6:30' };
 function hojaAjustes() {
   const gps = !enTurno ? 'Se usa solo con el turno abierto' : gpsMal ? 'No está llegando' : miPosicion ? 'La central te ve' : 'Buscando dónde estás';
-  abrirHoja('Ajustes', `<div class="filas">
+  abrirHoja('Ajustes', `<div class="renglones">
     ${fila('sol', 'Pantalla', NOMBRE_TEMA[tema.elegido], 'data-fila="pantalla"')}
     ${fila('campana', 'Avisos', gustos.vibra ? 'Solo vibra' : 'Con sonido', 'data-fila="avisos"')}
     ${fila('altavoz', 'Mensajes de la central', gustos.voz ? 'Suenan solos' : 'Los abres tú', 'data-fila="mensajes"')}

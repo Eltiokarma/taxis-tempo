@@ -582,6 +582,28 @@ function montarCarreras(app, {
       tomadaEnSegMediana: esperas.length ? Math.round(esperas[Math.floor((esperas.length - 1) / 2)]) : null,
       conductores: [...quien.values()].map(x => ({ ...x, unidades: [...x.unidades] })).sort((x, y) => y.terminadas - x.terminadas || x.nombre.localeCompare(y.nombre)) });
   });
+  // Quitar una unidad de la flota. Lo que hizo se queda: las carreras guardan
+  // su código. Con alguien asignado no se puede, porque quedaría sin unidad y
+  // sin saber por qué: primero se lo pasa a otra o se le da de baja.
+  app.delete('/admin/carreras/unidades/:vehicleId', central, (req, res) => {
+    if (!req.esGerente) return res.status(403).json({ error: 'Esto lo hace la cuenta de gerencia' });
+    const id = String(req.params.vehicleId), v = vehicleOf(id);
+    if (!v || v.companyId !== req.empresa || (req.scope && v.routeId !== req.scope)) return res.status(404).json({ error: 'Esa unidad no existe' });
+    const gente = db.prepare('SELECT unitId FROM users WHERE vehicleId = @id UNION SELECT personId FROM habilitaciones WHERE vehicleId = @id').all({ id }).map(p => nombreDe(p.unitId)).filter(Boolean);
+    if (gente.length) return res.status(409).json({ error: `Todavía la maneja ${gente.join(', ')}. Cámbialo de unidad o dale de baja primero.`, motivo: 'gente' });
+    if (q.tomadaDe.get(id) || q.vivaDeUnidad.get(id)) return res.status(409).json({ error: 'Tiene una carrera en curso. Espera a que termine.', motivo: 'carrera' });
+    db.transaction(() => {
+      db.prepare('DELETE FROM carrera_cola WHERE vehicleId = ?').run(id);
+      q.desmarcar.run(id);
+      db.prepare('DELETE FROM vehicles WHERE vehicleId = ?').run(id);
+    })();
+    units.delete(id); emitirEstado(v.routeId);
+    audit(req.dispatchUser.unitId, 'baja_vehiculo', id, v.label || null, v.routeId, req.empresa);
+    res.json({ ok: true });
+  });
+  const codigoAjeno = (vehicleId, empresa) => !!db.prepare(`SELECT 1 FROM carreras c WHERE c.companyId <> @empresa
+    AND (c.vehicleId = @vehicleId OR EXISTS (SELECT 1 FROM carrera_ofertas o WHERE o.carreraId = c.id AND o.vehicleId = @vehicleId)) LIMIT 1`).get({ vehicleId, empresa });
+
   app.get('/admin/carreras/dia.csv', central, (req, res) => {
     const r = resumenDelDia(req, res);
     if (!r) return;
@@ -824,7 +846,7 @@ function montarCarreras(app, {
   limpiarAudio();
   setInterval(limpiarAudio, Math.min(10 * 60_000, Math.max(1000, AUDIO_GUARDA_MS))).unref();
 
-  return { modalidadDeEmpresa, alCambiarPresencia, conLibre, despacha, estadoPara };
+  return { modalidadDeEmpresa, alCambiarPresencia, conLibre, despacha, estadoPara, codigoAjeno };
 }
 
 module.exports = { montarCarreras, AUDIO_MAX, REFERENCIA_MAX };

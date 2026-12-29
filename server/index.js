@@ -6608,7 +6608,8 @@ app.post('/admin/vehicles', requireGerente, (req, res) => {
   if (!vehicleId) return res.status(400).json({ error: 'Falta el código del vehículo (ej. M-21)' });
   if (!routeId) return res.status(400).json({ error: 'La empresa todavía no tiene ninguna ruta' });
   // Igual que con las rutas: el código de vehículo es único en el servidor
-  if (vehicleOf(vehicleId)) return res.status(409).json({ error: 'Ese código de vehículo ya está tomado' });
+  // O lo fue: el de una unidad que otra empresa quitó sigue siendo de su historia
+  if (vehicleOf(vehicleId) || carreras.codigoAjeno(vehicleId, req.empresa)) return res.status(409).json({ error: 'Ese código de vehículo ya está tomado' });
   db.prepare('INSERT INTO vehicles (vehicleId, label, routeId, companyId, createdAt) VALUES (?, ?, ?, ?, ?)')
     .run(vehicleId, label, routeId, req.empresa, Date.now());
   audit(req.dispatchUser.unitId, 'alta_vehiculo', vehicleId, `ruta ${routeId}`, routeId);
@@ -6898,6 +6899,7 @@ function altaDePersona(req, body, { silencioso = false, passHash = null } = {}) 
           error: `No existe el vehículo ${vehiculoFinal}. Los vehículos (con su placa) los da de alta la cuenta de gerencia; elige uno existente o pídele el alta.`,
         };
       }
+      if (carreras.codigoAjeno(vehiculoFinal, req.empresa)) return { status: 409, error: 'Ese código de vehículo ya está tomado' };
       db.prepare('INSERT INTO vehicles (vehicleId, label, routeId, companyId, createdAt) VALUES (?, ?, ?, ?, ?)')
         .run(vehiculoFinal, null, routeId, req.empresa, Date.now());
     }
